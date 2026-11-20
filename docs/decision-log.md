@@ -1,0 +1,79 @@
+# Decision Log
+
+This log records confirmed team decisions separately from proposals and open
+questions. It is synchronized with the clarified feature specification.
+
+## Confirmed Team Decisions
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| D-001 | Speed and correctness scores are calculated and stored separately. | Confirmed |
+| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Confirmed |
+| D-003 | Each team submits once per question; resubmission is not allowed. | Confirmed |
+| D-004 | Correct answers received in the same server millisecond share speed rank; the next rank is skipped. | Confirmed |
+| D-005 | The tie example is ranks 1, 1, 3; the rank-point mapping gives 3, 3, and 1 points. | Confirmed |
+| D-006 | The Teacher enters an answer key during preparation; automatic per-question correctness checking requires no manual Teacher confirmation. | Confirmed |
+| D-007 | Correctness is checked separately for each question. | Confirmed |
+| D-008 | A valid answer for fastest-answer selection is a team's first non-duplicate submission received while the quiz/question is open that matches its Teacher-entered answer key. | Confirmed |
+| D-009 | The seven initial logical categories are Account, Score, AnswerTime, Question, Answer, AccountPermission, and OperationLog; Activity and Team are confirmed additions. | Confirmed logical categories |
+| D-010 | Guided Notes input is an uploaded local .xlsx workbook exported from Google Sheets; export produces a newly generated workbook copy. | Confirmed |
+| D-011 | Guided Notes target detection is dynamic and must not rely on static cell coordinates. | Confirmed |
+| D-012 | The course project uses Python 3.11, Django, uv, and SQLite and runs locally. | Confirmed project direction |
+| D-013 | Keep the seven initial logical categories and add Activity, Team, and a separate TeamMembership entity; Django auth/session support tables are permitted. | Confirmed schema direction |
+| D-014 | Teachers create accounts and assign Students to teams. | Confirmed |
+| D-015 | A Student belongs to exactly one globally stable Team. | Confirmed |
+| D-016 | Store Teacher/Student role assignment in a separate AccountPermission record; retain Django auth permissions for authentication and framework administration. | Confirmed |
+
+## Initially Agreed Database Categories
+
+The seven initial logical categories remain required: `Account`, `Score`,
+`AnswerTime`, `Question`, `Answer`, `AccountPermission`, and `OperationLog`.
+`Activity` and `Team` are logical additions. The approved Feature 001 direction
+also includes a separate `TeamMembership` entity, Django auth/session support
+tables, and a custom Django Account linked to a separate AccountPermission role
+record. Each Student has one globally stable Team membership; Teachers create
+accounts and assign Students to teams. Activity owns Questions through a
+one-to-many relationship; no separate activity-question join entity is planned.
+This is an approved structural direction; detailed field constraints outside
+Feature 001 remain subject to the related feature decisions.
+
+## Proposed Technical Choices
+
+The approved account/team implementation uses a Django custom Account, a
+separate AccountPermission role record, Team, and one-to-one Student
+TeamMembership. Django authentication and session support tables are allowed.
+Teachers create accounts and assign Students to one globally stable Team.
+The initial local Teacher is bootstrapped with Django `createsuperuser`; the
+Teacher interface creates Student accounts. Teacher-to-Teacher creation remains
+unimplemented pending the open decision about creating other Teacher accounts.
+
+## Unresolved Decisions
+
+- Answer normalization and accepted variants for correctness comparison.
+- Correctness ranking order and tie handling.
+- Whether per-question scores are aggregated across an activity.
+- Whether paired Guided Notes sub-items are one question or separate questions,
+  and which is the one-submission unit.
+- Whether Teachers may create other Teacher accounts; the initial local Teacher is bootstrapped with Django `createsuperuser`.
+- Activity lifecycle, question advancement, submission-at-end ordering, and
+  disconnect recovery.
+- Activity, Question, Answer, AnswerTime, Score, and OperationLog fields and
+  constraints beyond the approved structural direction; activity-question is
+  one-to-many through Question's Activity relationship.
+- Teacher monitoring/result fields and generated workbook-copy naming/retention.
+
+## Assignment Requirements (Reference)
+
+- Teacher and Student roles; Teacher activity controls, monitoring, and results.
+- Local `.xlsx` Guided Notes import and export of winning answers into a
+  generated copy that preserves the source worksheet structure.
+- Group answers, one submission per team per question, and no peer visibility
+  before activity end.
+- Synchronized activity states and selection of the fastest valid answer.
+
+## Feature 001 Verification Record
+
+- `uv run python manage.py test tests.unit.accounts tests.integration.test_domain_schema`: 23 tests passed.
+- `uv run python manage.py check`: no issues.
+- `uv run python manage.py makemigrations --check --dry-run`: no migration drift.
+- Manual Teacher/Student setup review remains pending (T021).

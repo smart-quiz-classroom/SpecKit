@@ -1,0 +1,15 @@
+[project]
+name = "smart-quiz-classroom"
+version = "0.1.0"
+description = "Local classroom group-based quiz and buzzer system"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "Django>=4.2,<6.0",
+    "openpyxl>=3.1,<4.0",
+]
+
+[dependency-groups]
+dev = []
+
+[tool.uv]
+package = false

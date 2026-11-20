@@ -1,0 +1,109 @@
+﻿@startuml
+title Smart Quiz Classroom MVP - Logical Class Diagram
+hide methods
+skinparam classAttributeIconSize 0
+
+class Account <<initial category>> {
+  Django authentication identity
+}
+class AccountPermission <<initial category>> {
+  Teacher / Student role
+}
+class Score <<initial category>> {
+  speed score
+  correctness score
+}
+class AnswerTime <<initial category>> {
+  server-side receipt timestamp, millisecond precision
+}
+class Question <<initial category>>
+class Answer <<initial category>> {
+  one submission per Team and Question
+}
+class OperationLog <<initial category>>
+
+class Activity <<confirmed additional category>> {
+  title
+  teacher
+}
+class Team <<confirmed additional category>> {
+  name
+}
+class TeamMembership <<approved additional entity>> {
+  one stable Team per Student
+}
+
+class NumberedSection <<source layout concept>> {
+  displayed section number
+}
+class PromptEntry <<source layout concept>> {
+  prompt region
+  optional sub-item marker
+}
+class AnswerTarget <<source layout concept>> {
+  blank cell or merged answer area
+}
+
+Account "1" -- "0..1" AccountPermission : role record
+Activity "1" -- "0..*" Question : contains
+Account "1" -- "0..1" TeamMembership : Student membership
+Team "1" -- "0..*" TeamMembership : members
+Team "1" -- "0..*" Answer : submits as group
+Question "1" -- "0..*" Answer : receives answers
+Question .. Answer : evaluated separately
+Answer "1" -- "0..1" AnswerTime : receipt time
+Answer "1" -- "0..1" Score : separate speed / correctness values
+Activity .. Team : participation through answers
+Account .. OperationLog : operation association
+Activity .. OperationLog : activity operation association
+NumberedSection "1" o-- "1..*" PromptEntry : contains
+PromptEntry --> AnswerTarget : maps to
+PromptEntry .. Question : import mapping
+
+note right of Question
+Teacher enters the reference answer during
+activity preparation. Answer-matching rules
+and physical storage fields remain deferred.
+end note
+
+note right of Answer
+A database uniqueness constraint enforces at most one submission
+per Team and Question. A duplicate is rejected; the first answer
+is retained and cannot be replaced.
+end note
+
+note right of Score
+Same-millisecond correct speed answers share rank and skip the next rank.
+Example ranks 1, 1, 3 receive 3, 3, 1 points.
+Speed and correctness scores remain separate.
+end note
+
+note right of AnswerTarget
+For paired sample prompts, preserve the full-width
+sub-item marker and use its adjacent blank cell.
+For a single prompt, use the blank merged answer area.
+Export into a newly generated copy; leave the uploaded original unchanged.
+These are layout concepts, not approved tables.
+end note
+
+note top of Activity
+Confirmed addition because the seven initial categories
+do not explicitly represent activity management. Lifecycle
+state and transitions remain deferred.
+end note
+
+note top of Team
+Confirmed addition for group participation.
+Each Student has one globally stable Team membership.
+end note
+
+note bottom
+Feature 001 approves a separate AccountPermission role record,
+TeamMembership, Django auth/session support tables, and the
+direct Activity-to-Question relationship. Later-feature fields
+and behavior remain gated by unresolved decisions.
+Grouped-prompt-to-question mapping, correctness-ranking ties,
+aggregation, and answer matching remain deferred.
+end note
+@enduml
+

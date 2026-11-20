@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Teacher setup</title></head>
+<body>
+  <main>
+    <h1>Teacher account and team setup</h1>
+    <nav>
+      <a href="{% url 'accounts:create_team' %}">Create Team</a>
+      <a href="{% url 'accounts:create_student' %}">Create Student account</a>
+      <a href="{% url 'accounts:assign_team' %}">Assign Student to Team</a>
+      <a href="{% url 'logout' %}">Sign out</a>
+    </nav>
+    <h2>Teams</h2>
+    <ul>{% for team in teams %}<li>{{ team.name }}</li>{% empty %}<li>No teams yet.</li>{% endfor %}</ul>
+    <h2>Students</h2>
+    <ul>
+      {% for student in students %}
+        <li>{{ student.username }} — {% if student.team_membership %}{{ student.team_membership.team.name }}{% else %}Unassigned{% endif %}</li>
+      {% empty %}<li>No students yet.</li>{% endfor %}
+    </ul>
+  </main>
+</body>
+</html>

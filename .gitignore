@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Virtual environments and local configuration
+.venv/
+venv/
+.uv-cache/
+.env
+.env.*
+!.env.example
+
+# Django and local data
+db.sqlite3
+media/
+staticfiles/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp

@@ -1,0 +1,101 @@
+@startuml
+title Smart Quiz Classroom MVP - Quiz Activity Sequence
+autonumber
+
+actor Teacher
+actor "Student Group A" as GroupA
+actor "Student Group B" as GroupB
+participant "Account Management" as Accounts
+participant "Teacher / Student Permissions" as Permissions
+participant "Operation Logging" as OpLog
+participant "Teacher Experience" as TeacherUI
+participant "Student Experience" as StudentUI
+participant "Activity State Synchronization" as Sync
+participant "Answer Submission" as Submit
+participant "Per-Question Evaluation" as Eval
+participant "Results & Ranking" as Results
+participant "Guided Notes Import / Export" as Notes
+
+Teacher -> TeacherUI : Sign in / open workflow
+TeacherUI -> Accounts : authenticate account
+Accounts -> Permissions : resolve Teacher role
+Permissions --> TeacherUI : authorized
+Teacher -> TeacherUI : Import Guided Notes
+TeacherUI -> Notes : Identify headers, merged regions, and prompt markers
+Notes --> TeacherUI : Numbered sections, prompt entries, blank answer targets
+Teacher -> TeacherUI : Enter reference answers during preparation
+TeacherUI -> Eval : Associate reference answers with questions
+Teacher -> TeacherUI : Create and start activity
+TeacherUI -> Sync : Start activity
+Sync --> TeacherUI : Active state and current question
+Sync --> StudentUI : Synchronized active state and current question
+
+GroupA -> StudentUI : Submit answer for question Q
+StudentUI -> Permissions : authorize Student and resolve team
+Permissions --> StudentUI : authorized team
+StudentUI -> Submit : Team, Q, answer
+Submit -> Submit : Check question open and prior submission
+alt First submission while open
+  Submit -> Submit : Record server-side receipt time
+  Submit --> StudentUI : Submission accepted
+  Submit -> OpLog : Record accepted submission
+else Duplicate or question closed
+  Submit --> StudentUI : Reject; retain first answer
+  Submit -> OpLog : Record rejection
+end
+GroupB -> StudentUI : Submit answer for question Q
+StudentUI -> Permissions : authorize Student and resolve team
+Permissions --> StudentUI : authorized team
+StudentUI -> Submit : Team, Q, answer
+Submit -> Submit : Check question open and prior submission
+alt First submission while open
+  Submit -> Submit : Record server-side receipt time
+  Submit --> StudentUI : Submission accepted
+  Submit -> OpLog : Record accepted submission
+else Duplicate or question closed
+  Submit --> StudentUI : Reject; retain first answer
+  Submit -> OpLog : Record rejection
+end
+
+note over StudentUI
+Before activity end, Students cannot view
+other groups' submissions.
+end note
+
+Teacher -> TeacherUI : Monitor submissions
+TeacherUI -> Submit : Request monitoring view
+Submit --> TeacherUI : Submissions and receipt times
+
+Submit -> Eval : Evaluate each question separately
+note over Eval
+Compare each submission with the Teacher-entered reference answer.
+Only correct submissions participate in speed ranking.
+No per-answer teacher confirmation is required.
+Answer-matching rules remain deferred.
+end note
+Eval -> Results : Per-question evaluation and selected answer
+note over Results
+For each question, rank speed and correctness separately
+and apply 3 / 2 / 1 rank points to each ranking.
+Same-millisecond correct speed submissions share rank and skip the next rank.
+Example ranks 1, 1, 3 receive 3, 3, 1 points.
+Correctness-ranking ties and cross-question aggregation remain deferred.
+end note
+
+Teacher -> TeacherUI : End activity
+TeacherUI -> Sync : End activity
+Sync --> TeacherUI : Ended state
+Sync --> StudentUI : Synchronized ended state
+StudentUI -> Results : Request results after activity end
+Results --> StudentUI : Results and rankings
+Teacher -> TeacherUI : Export winning answers
+TeacherUI -> Notes : Write mapped blank targets into a new copy
+Notes --> TeacherUI : New workbook copy with original worksheet structure preserved
+
+note over Notes
+For paired prompts, preserve the full-width sub-item marker
+and write into the adjacent blank cell. For single prompts,
+write into the blank merged answer area in a new copy. Match by labels and
+relative structure, not fixed coordinates.
+end note
+@enduml
