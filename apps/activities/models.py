@@ -15,6 +15,7 @@ class Activity(models.Model):
         related_name="activities_created",
     )
     title = models.CharField(max_length=160)
+    guided_notes_import_id = models.CharField(max_length=64, blank=True)
     state = models.CharField(max_length=16, choices=State.choices, default=State.PREPARING)
     current_question = models.ForeignKey(
         "activities.Question", null=True, blank=True, on_delete=models.SET_NULL,

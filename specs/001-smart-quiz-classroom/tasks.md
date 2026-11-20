@@ -169,18 +169,18 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 005
 
-- [ ] T054 [P] [US5] Add post-end Teacher/Student result visibility tests in `tests/integration/results/test_result_visibility.py`; acceptance: results are inaccessible to Students before end, available after end, and Teacher result scope follows approved permissions.
-- [ ] T055 [P] [US5] Add export mapping tests for both samples in `tests/guided_notes/test_export.py`; acceptance: paired answers target adjacent blank cells, single prompts target merged answer regions, markers remain unchanged, and only winning answers are exported.
-- [ ] T056 [P] [US5] Add workbook round-trip preservation tests in `tests/guided_notes/test_export_preservation.py`; acceptance: T025 structural comparison passes for worksheet name, Unicode text, values outside targets, merges, formatting, dimensions, and spacer rows.
+- [X] T054 [P] [US5] Add post-end Teacher/Student result visibility tests in `tests/integration/results/test_result_visibility.py`; acceptance: results are inaccessible to Students before end, available after end, and Teacher result scope follows approved permissions.
+- [X] T055 [P] [US5] Add export mapping tests for both samples in `tests/guided_notes/test_export.py`; acceptance: paired answers target adjacent blank cells, single prompts target merged answer regions, markers remain unchanged, and only winning answers are exported.
+- [X] T056 [P] [US5] Add workbook round-trip preservation tests in `tests/guided_notes/test_export_preservation.py`; acceptance: T025 structural comparison passes for worksheet name, Unicode text, values outside targets, merges, formatting, dimensions, and spacer rows.
 
 ### Implementation for Feature 005
 
-- [ ] T057 [US5] Implement post-end result assembly in `apps/results/services.py`; acceptance: service returns separate per-question speed and correctness results using the approved ranking/aggregation rules and only after activity end.
-- [ ] T058 [US5] Implement Teacher results interface in `apps/results/views.py`, `apps/results/urls.py`, and `templates/teacher/results/`; acceptance: authorized Teachers can review per-question submissions, rankings, and separate scores.
-- [ ] T059 [US5] Implement Student results interface in `apps/results/views.py` and `templates/student/results/`; acceptance: Student sees only approved result fields after activity completion and cannot fetch results early.
-- [ ] T060 [US5] Implement winning-answer workbook export in `apps/guided_notes/exporter.py` and `apps/guided_notes/services.py`; acceptance: exporter writes only mapped blank answer targets in a newly generated copy and leaves the uploaded source workbook unchanged.
-- [ ] T061 [US5] Implement Teacher export action and operation logging in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `apps/operation_log/services.py`; acceptance: export is Teacher-authorized, recorded, and returns the approved output artifact.
-- [ ] T062 [US5] Complete Feature 005 automated tests in `tests/integration/results/` and `tests/guided_notes/`; acceptance: T054-T056 pass for both workbook samples and role-based results visibility.
+- [X] T057 [US5] Implement post-end result assembly in `apps/results/services.py`; acceptance: service returns separate per-question speed and correctness results using the approved ranking/aggregation rules and only after activity end.
+- [X] T058 [US5] Implement Teacher results interface in `apps/results/views.py`, `apps/results/urls.py`, and `templates/teacher/results/`; acceptance: authorized Teachers can review per-question submissions, rankings, and separate scores.
+- [X] T059 [US5] Implement Student results interface in `apps/results/views.py` and `templates/student/results/`; acceptance: Student sees only approved result fields after activity completion and cannot fetch results early.
+- [X] T060 [US5] Implement winning-answer workbook export in `apps/guided_notes/exporter.py` and `apps/guided_notes/services.py`; acceptance: exporter writes only mapped blank answer targets in a newly generated copy and leaves the uploaded source workbook unchanged.
+- [X] T061 [US5] Implement Teacher export action and operation logging in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `apps/operation_log/services.py`; acceptance: export is Teacher-authorized, recorded, and returns the approved output artifact.
+- [X] T062 [US5] Complete Feature 005 automated tests in `tests/integration/results/` and `tests/guided_notes/`; acceptance: T054-T056 pass for both workbook samples and role-based results visibility.
 - [ ] T063 [US5] Manually compare each newly generated export copy against its uploaded original in `samples/guided-notes/`; acceptance: reviewer records that only intended answer cells changed and worksheet content, markers, merges, formatting, dimensions, and spacer rows were preserved.
 
 **Checkpoint**: Results and workbook export are independently reviewable after the activity ends.

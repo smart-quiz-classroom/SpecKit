@@ -30,7 +30,7 @@ def teacher_activities(request):
             if len(answers) != imported.prompt_count or any(not answer for answer in answers):
                 raise ValidationError("Enter a reference answer for every prompt.")
             with transaction.atomic():
-                activity = Activity.objects.create(teacher=request.user, title=title)
+                activity = Activity.objects.create(teacher=request.user, title=title, guided_notes_import_id=imported.import_id)
                 for prompt, answer in zip(imported.prompts, answers):
                     Question.objects.create(
                         activity=activity, number=prompt.section_number,
@@ -91,7 +91,7 @@ def student_activities(request):
     if not TeamMembership.objects.filter(account=request.user).exists():
         raise PermissionDenied("Student must belong to a Team.")
     return render(request, "student/activities/list.html", {
-        "activities": Activity.objects.exclude(state=Activity.State.ENDED)
+        "activities": Activity.objects.all()
     })
 
 
