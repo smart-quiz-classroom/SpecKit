@@ -1,0 +1,3 @@
+{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Class activities</title></head><body><main><h1>Class activities</h1>
+{% for activity in activities %}<section><h2>{{ activity.title }}</h2><p data-state>{{ activity.state }}</p><div data-question></div>
+<script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}"></script></section>{% empty %}<p>No available activities.</p>{% endfor %}</main></body></html>

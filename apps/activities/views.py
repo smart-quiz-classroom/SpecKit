@@ -1,0 +1,100 @@
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_POST
+
+from apps.accounts.models import TeamMembership
+from apps.accounts.permissions import is_student, is_teacher, require_teacher
+from apps.activities.models import Activity, Question
+from apps.activities.services import transition_activity
+from apps.guided_notes.exceptions import GuidedNotesError
+from apps.guided_notes.services import load_import
+
+
+@login_required
+def teacher_activities(request):
+    require_teacher(request.user)
+    error = None
+    if request.method == "POST":
+        import_id = request.POST.get("import_id", "").strip()
+        title = request.POST.get("title", "").strip()
+        try:
+            imported = load_import(import_id, owner=request.user)
+            if not title or len(title) > 160:
+                raise ValidationError("Enter an activity title up to 160 characters.")
+            answers = [answer.strip() for answer in request.POST.get("answers", "").splitlines()]
+            if len(answers) != imported.prompt_count or any(not answer for answer in answers):
+                raise ValidationError("Enter a reference answer for every prompt.")
+            with transaction.atomic():
+                activity = Activity.objects.create(teacher=request.user, title=title)
+                for prompt, answer in zip(imported.prompts, answers):
+                    Question.objects.create(
+                        activity=activity, number=prompt.section_number,
+                        sub_item=prompt.sub_item or "", prompt=prompt.prompt_text,
+                        expected_answer=answer,
+                    )
+            return redirect("activities:teacher_activities")
+        except (GuidedNotesError, ValidationError) as exc:
+            error = str(exc)
+    return render(request, "teacher/activities/list.html", {
+        "activities": Activity.objects.filter(teacher=request.user).prefetch_related("questions"),
+        "error": error,
+    })
+
+
+@login_required
+@require_POST
+def set_activity_state(request, activity_id, target_state):
+    require_teacher(request.user)
+    activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    try:
+        transition_activity(activity.pk, actor=request.user, target_state=target_state)
+    except ValidationError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return redirect("activities:teacher_activities")
+
+
+def _authorized_activity(request, activity_id):
+    if is_teacher(request.user):
+        return get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    if is_student(request.user):
+        if not TeamMembership.objects.filter(account=request.user).exists():
+            raise PermissionDenied("Student must belong to a Team.")
+        return get_object_or_404(Activity, pk=activity_id)
+    raise PermissionDenied("Teacher or Student permission is required.")
+
+
+@login_required
+@require_GET
+def activity_state(request, activity_id):
+    activity = _authorized_activity(request, activity_id)
+    question = activity.current_question if activity.state == Activity.State.STARTED else None
+    return JsonResponse({
+        "activity_id": activity.pk, "state": activity.state,
+        "state_version": activity.state_version,
+        "updated_at": activity.updated_at.isoformat(),
+        "current_question": ({"id": question.pk, "number": question.number,
+                              "sub_item": question.sub_item, "prompt": question.prompt}
+                             if question else None),
+        "own_submission": None,
+    })
+
+
+@login_required
+def student_activities(request):
+    if not is_student(request.user):
+        raise PermissionDenied("Student permission is required.")
+    if not TeamMembership.objects.filter(account=request.user).exists():
+        raise PermissionDenied("Student must belong to a Team.")
+    return render(request, "student/activities/list.html", {
+        "activities": Activity.objects.exclude(state=Activity.State.ENDED)
+    })
+
+
+@login_required
+def teacher_monitor(request, activity_id):
+    require_teacher(request.user)
+    activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    return render(request, "teacher/activities/monitor.html", {"activity": activity})

@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Activities</title></head><body>
+<main><h1>Teacher activities</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post">{% csrf_token %}<label>Title <input name="title" maxlength="160" required></label>
+<label>Guided Notes import ID <input name="import_id" required></label>
+<p>Enter one reference answer per imported prompt region, in source order.</p>
+<label>Reference answers (one per line)<textarea name="answers" required></textarea></label>
+<button>Create activity</button></form>
+{% for activity in activities %}<section><h2>{{ activity.title }}</h2><p>{{ activity.state }} · {{ activity.questions.count }} questions</p>
+{% if activity.state == 'preparing' %}<form method="post" action="{% url 'activities:start_activity' activity.pk %}">{% csrf_token %}<button>Start</button></form>{% endif %}
+{% if activity.state == 'started' %}<form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
+<a href="{% url 'activities:monitor' activity.pk %}">Monitor</a></section>{% endfor %}</main></body></html>

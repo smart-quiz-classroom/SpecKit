@@ -111,18 +111,18 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 003
 
-- [ ] T032 [P] [US3] Add activity transition service tests in `tests/unit/activities/test_lifecycle.py`; acceptance: approved states/transitions and invalid-transition outcomes from T007 are specified and covered.
-- [ ] T033 [P] [US3] Add polling response and permission tests in `tests/integration/activities/test_state_endpoint.py`; acceptance: response fields and state-version behavior match `contracts/http.md`, with access rejected outside the activity scope.
-- [ ] T034 [P] [US3] Add Teacher monitor visibility tests in `tests/integration/activities/test_teacher_monitor.py`; acceptance: Teachers with activity scope can see in-progress submissions while Students cannot access the monitor response.
+- [X] T032 [P] [US3] Add activity transition service tests in `tests/unit/activities/test_lifecycle.py`; acceptance: approved states/transitions and invalid-transition outcomes from T007 are specified and covered.
+- [X] T033 [P] [US3] Add polling response and permission tests in `tests/integration/activities/test_state_endpoint.py`; acceptance: response fields and state-version behavior match `contracts/http.md`, with access rejected outside the activity scope.
+- [X] T034 [P] [US3] Add Teacher monitor visibility tests in `tests/integration/activities/test_teacher_monitor.py`; acceptance: Teachers with activity scope can see in-progress submissions while Students cannot access the monitor response.
 
 ### Implementation for Feature 003
 
-- [ ] T035 [US3] Implement activity lifecycle and current-question services in `apps/activities/services.py`; acceptance: server-side transitions and question progression follow T007 and are independent of browser state.
-- [ ] T036 [US3] Implement Teacher activity create/start/end views in `apps/activities/views.py`, `apps/activities/urls.py`, and `templates/teacher/activities/`; acceptance: only authorized Teachers can prepare and control activities.
-- [ ] T037 [US3] Implement same-origin activity-state polling endpoint in `apps/activities/views.py` and `apps/activities/urls.py`; acceptance: response contains authoritative current state/question and a version or update marker, and excludes peer submissions.
-- [ ] T038 [US3] Implement configurable polling client in `static/js/activity-polling.js` and Student templates in `templates/student/activities/`; acceptance: client refreshes the current state/question using the approved interval and does not make local state authoritative.
+- [X] T035 [US3] Implement activity lifecycle and current-question services in `apps/activities/services.py`; acceptance: server-side transitions and question progression follow T007 and are independent of browser state.
+- [X] T036 [US3] Implement Teacher activity create/start/end views in `apps/activities/views.py`, `apps/activities/urls.py`, and `templates/teacher/activities/`; acceptance: only authorized Teachers can prepare and control activities.
+- [X] T037 [US3] Implement same-origin activity-state polling endpoint in `apps/activities/views.py` and `apps/activities/urls.py`; acceptance: response contains authoritative current state/question and a version or update marker, and excludes peer submissions.
+- [X] T038 [US3] Implement configurable polling client in `static/js/activity-polling.js` and Student templates in `templates/student/activities/`; acceptance: client refreshes the current state/question using the approved interval and does not make local state authoritative.
 - [ ] T039 [US3] Implement Teacher submission monitoring service and view in `apps/results/services.py`, `apps/results/views.py`, and `templates/teacher/activities/monitor.html`; acceptance: monitoring is role- and activity-scoped and shows only fields approved for Teachers.
-- [ ] T040 [US3] Complete Feature 003 automated tests in `tests/unit/activities/` and `tests/integration/activities/`; acceptance: T032-T034 pass, including shared state propagation contract and Teacher/Student access boundaries.
+- [X] T040 [US3] Complete Feature 003 automated tests in `tests/unit/activities/` and `tests/integration/activities/`; acceptance: T032-T034 pass, including shared state propagation contract and Teacher/Student access boundaries.
 - [ ] T041 [US3] Manually review synchronized state behavior across the approved number of browser clients using `specs/001-smart-quiz-classroom/quickstart.md`; acceptance: recorded propagation delay meets T007 and start/current-question/end states agree across clients.
 
 **Checkpoint**: Activity control, polling, and Teacher monitoring are independently usable before answer/scoring behavior is added.

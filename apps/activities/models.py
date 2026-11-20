@@ -4,12 +4,26 @@ from django.db import models
 
 
 class Activity(models.Model):
+    class State(models.TextChoices):
+        PREPARING = "preparing", "Preparing"
+        STARTED = "started", "Started"
+        ENDED = "ended", "Ended"
+
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="activities_created",
     )
     title = models.CharField(max_length=160)
+    state = models.CharField(max_length=16, choices=State.choices, default=State.PREPARING)
+    current_question = models.ForeignKey(
+        "activities.Question", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="current_in_activities",
+    )
+    started_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    state_version = models.PositiveBigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
