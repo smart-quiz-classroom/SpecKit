@@ -10,5 +10,6 @@ urlpatterns = [
     path("manage/", include("apps.accounts.urls")),
     path("manage/guided-notes/", include("apps.guided_notes.urls")),
     path("", include("apps.activities.urls")),
+    path("", include("apps.submissions.urls")),
     path("", home, name="home"),
 ]

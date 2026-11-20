@@ -1,0 +1,73 @@
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from datetime import datetime, timezone as datetime_timezone
+from unittest.mock import patch
+
+from apps.accounts.models import Account, Team, TeamMembership
+from apps.activities.models import Activity, Question
+from apps.activities.services import transition_activity
+from apps.scoring.models import Score
+from apps.submissions.models import Answer
+from apps.submissions.services import DuplicateSubmission, submit_answer
+
+
+class SubmissionScoringTests(TestCase):
+    def setUp(self):
+        self.teacher = Account.objects.create_teacher(username="score-teacher", password="x")
+        self.students = [Account.objects.create_student(username=f"score{i}", password="x") for i in range(3)]
+        self.teams = [Team.objects.create(name=f"Score team {i}") for i in range(3)]
+        for student, team in zip(self.students, self.teams):
+            TeamMembership.objects.create(account=student, team=team)
+        self.activity = Activity.objects.create(teacher=self.teacher, title="Score test")
+        self.question = Question.objects.create(activity=self.activity, number="1", expected_answer="  exact  ")
+        transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.STARTED)
+
+    def submit(self, index, text):
+        return submit_answer(student=self.students[index], activity_id=self.activity.pk,
+                             question_id=self.question.pk, answer_text=text)
+
+    def test_trimmed_exact_match_incorrect_and_duplicate(self):
+        correct = self.submit(0, "exact")
+        wrong = self.submit(1, "Exact!")
+        self.assertTrue(correct.is_correct)
+        self.assertFalse(wrong.is_correct)
+        self.assertEqual(correct.receipt_time.submitted_at.microsecond % 1000, 0)
+        with self.assertRaises(DuplicateSubmission):
+            self.submit(0, "retry")
+        self.assertEqual(Answer.objects.filter(team=self.teams[0], question=self.question).count(), 1)
+        wrong_score = Score.objects.get(answer=wrong)
+        self.assertIsNone(wrong_score.speed_rank)
+        self.assertIsNone(wrong_score.speed_points)
+        self.assertIsNone(wrong_score.correctness_rank)
+        self.assertIsNone(wrong_score.correctness_points)
+
+    def test_correctness_ties_award_three_each_separately(self):
+        a, b = self.submit(0, "exact"), self.submit(1, "exact")
+        scores = [Score.objects.get(answer=a), Score.objects.get(answer=b)]
+        self.assertEqual([score.correctness_rank for score in scores], [1, 1])
+        self.assertEqual([score.correctness_points for score in scores], [3, 3])
+        self.assertTrue(all(score.speed_rank is not None for score in scores))
+
+    def test_question_must_belong_to_activity(self):
+        other = Activity.objects.create(teacher=self.teacher, title="Other")
+        question = Question.objects.create(activity=other, number="2", expected_answer="x")
+        with self.assertRaises(ValidationError):
+            submit_answer(student=self.students[0], activity_id=self.activity.pk,
+                          question_id=question.pk, answer_text="x")
+
+    def test_speed_competition_tie_awards_one_one_three_and_three_three_one(self):
+        t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+        with patch("apps.submissions.services.timezone.now", side_effect=[t0, t0, t0.replace(microsecond=1000)]):
+            answers = [self.submit(i, "exact") for i in range(3)]
+        scores = [Score.objects.get(answer=answer) for answer in answers]
+        self.assertEqual([score.speed_rank for score in scores], [1, 1, 3])
+        self.assertEqual([score.speed_points for score in scores], [3, 3, 1])
+
+    def test_speed_top_three_points_are_three_two_one(self):
+        base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+        moments = [base, base.replace(microsecond=1000), base.replace(microsecond=2000)]
+        with patch("apps.submissions.services.timezone.now", side_effect=moments):
+            answers = [self.submit(i, "exact") for i in range(3)]
+        scores = [Score.objects.get(answer=answer) for answer in answers]
+        self.assertEqual([score.speed_rank for score in scores], [1, 2, 3])
+        self.assertEqual([score.speed_points for score in scores], [3, 2, 1])

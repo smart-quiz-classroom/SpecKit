@@ -9,6 +9,8 @@ from apps.accounts.models import TeamMembership
 from apps.accounts.permissions import is_student, is_teacher, require_teacher
 from apps.activities.models import Activity, Question
 from apps.activities.services import transition_activity
+from apps.submissions.models import Answer
+from apps.accounts.models import Team
 from apps.guided_notes.exceptions import GuidedNotesError
 from apps.guided_notes.services import load_import
 
@@ -98,3 +100,19 @@ def teacher_monitor(request, activity_id):
     require_teacher(request.user)
     activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
     return render(request, "teacher/activities/monitor.html", {"activity": activity})
+
+
+@login_required
+@require_GET
+def teacher_submission_status(request, activity_id):
+    require_teacher(request.user)
+    activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    question = activity.current_question
+    teams = []
+    for team in Team.objects.order_by("name"):
+        answer = Answer.objects.filter(team=team, question=question).select_related("receipt_time").first() if question else None
+        teams.append({"team": team.name, "status": "submitted" if answer else "waiting",
+                      "answer": answer.text if answer else None,
+                      "is_correct": answer.is_correct if answer else None,
+                      "submitted_at": answer.receipt_time.submitted_at.isoformat() if answer else None})
+    return JsonResponse({"state": activity.state, "teams": teams})

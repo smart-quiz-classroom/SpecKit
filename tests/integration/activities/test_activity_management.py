@@ -66,6 +66,18 @@ class ActivityManagementTests(TestCase):
         self.assertEqual(response.status_code, 403)
         response = self.client.get(reverse("activities:monitor", args=[self.activity.pk]))
         self.assertEqual(response.status_code, 403)
+        response = self.client.get(reverse("activities:submission_status", args=[self.activity.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_teacher_monitor_reports_team_status_but_student_poll_never_contains_answers(self):
+        transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.STARTED)
+        self.client.force_login(self.student)
+        answer = self.client.get(reverse("activities:activity_state", args=[self.activity.pk])).json()
+        self.assertNotIn("teams", answer)
+        self.assertNotIn("answer_key", answer)
+        self.client.force_login(self.teacher)
+        status = self.client.get(reverse("activities:submission_status", args=[self.activity.pk])).json()
+        self.assertEqual(status["teams"][0]["status"], "waiting")
 
     def test_teacher_activity_creation_imports_one_question_per_prompt_region(self):
         uploaded = SimpleUploadedFile("source.xlsx", SAMPLE.read_bytes())
