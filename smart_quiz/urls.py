@@ -8,5 +8,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
     path("manage/", include("apps.accounts.urls")),
+    path("manage/guided-notes/", include("apps.guided_notes.urls")),
     path("", home, name="home"),
 ]

@@ -83,18 +83,18 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 002
 
-- [ ] T022 [P] [US2] Add parser tests for `samples/guided-notes/single-question.xlsx` in `tests/guided_notes/test_single_question_import.py`; acceptance: six numbered prompts and their merged blank answer targets are mapped from worksheet structure, not constants.
-- [ ] T023 [P] [US2] Add parser tests for `samples/guided-notes/group-and-single.xlsx` in `tests/guided_notes/test_group_and_single_import.py`; acceptance: four sections, six prompt regions, two pairs of full-width sub-item markers, and remaining single prompts are retained as source-layout facts.
-- [ ] T024 [P] [US2] Add malformed-layout and nonblank-target tests in `tests/guided_notes/test_import_errors.py`; acceptance: ambiguous or unsafe layouts produce actionable validation errors and are not silently imported for export.
-- [ ] T025 [P] [US2] Add workbook preservation comparison helpers in `tests/guided_notes/workbook_assertions.py`; acceptance: helper compares worksheet name, values outside targets, merges, styles, row/column dimensions, markers, and spacer rows.
+- [X] T022 [P] [US2] Add parser tests for `samples/guided-notes/single-question.xlsx` in `tests/guided_notes/test_single_question_import.py`; acceptance: six numbered prompts and their merged blank answer targets are mapped from worksheet structure, not constants.
+- [X] T023 [P] [US2] Add parser tests for `samples/guided-notes/group-and-single.xlsx` in `tests/guided_notes/test_group_and_single_import.py`; acceptance: four sections, six prompt regions, two pairs of full-width sub-item markers, and remaining single prompts are retained as source-layout facts.
+- [X] T024 [P] [US2] Add malformed-layout and nonblank-target tests in `tests/guided_notes/test_import_errors.py`; acceptance: ambiguous or unsafe layouts produce actionable validation errors and are not silently imported for export.
+- [X] T025 [P] [US2] Add workbook preservation comparison helpers in `tests/guided_notes/workbook_assertions.py`; acceptance: helper compares worksheet name, values outside targets, merges, styles, row/column dimensions, markers, and spacer rows.
 
 ### Implementation for Feature 002
 
-- [ ] T026 [US2] Implement workbook upload validation and import adapter in `apps/guided_notes/importer.py`; acceptance: only uploaded local `.xlsx` workbooks exported from Google Sheets are accepted and files are staged without changing their source structure.
-- [ ] T027 [US2] Implement runtime header, merged-range, section-number, marker, and relative-position discovery in `apps/guided_notes/layout_parser.py`; acceptance: both samples map without hardcoded row/column coordinates and unsupported layouts are rejected safely.
-- [ ] T028 [US2] Implement per-import prompt and answer-target mapping in `apps/guided_notes/models.py` and `apps/guided_notes/services.py`; acceptance: all prompt regions and section/sub-item labels are retained, while whether paired prompts are one or two played questions follows the approved decision.
-- [ ] T029 [US2] Implement Teacher import and preparation views in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `templates/teacher/guided_notes/`; acceptance: authorized Teachers can inspect source structure and see any unresolved mapping before starting an activity.
-- [ ] T030 [US2] Complete Feature 002 automated import tests in `tests/guided_notes/`; acceptance: tests T022-T025 pass for both samples and malformed input cases.
+- [X] T026 [US2] Implement workbook upload validation and import adapter in `apps/guided_notes/importer.py`; acceptance: only uploaded local `.xlsx` workbooks exported from Google Sheets are accepted and files are staged without changing their source structure.
+- [X] T027 [US2] Implement runtime header, merged-range, section-number, marker, and relative-position discovery in `apps/guided_notes/layout_parser.py`; acceptance: both samples map without hardcoded row/column coordinates and unsupported layouts are rejected safely.
+- [X] T028 [US2] Implement per-import prompt and answer-target mapping in `apps/guided_notes/models.py` and `apps/guided_notes/services.py`; acceptance: all prompt regions and section/sub-item labels are retained, while whether paired prompts are one or two played questions follows the approved decision.
+- [X] T029 [US2] Implement Teacher import and preparation views in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `templates/teacher/guided_notes/`; acceptance: authorized Teachers can inspect source structure and see any unresolved mapping before starting an activity.
+- [X] T030 [US2] Complete Feature 002 automated import tests in `tests/guided_notes/`; acceptance: tests T022-T025 pass for both samples and malformed input cases.
 - [ ] T031 [US2] Manually inspect imported samples and mapping summaries using `samples/guided-notes/` and `templates/teacher/guided_notes/`; acceptance: reviewer records that question counts/section labels are accurate and no sample coordinates were assumed.
 
 **Checkpoint**: Both supplied worksheet templates can be safely recognized and prepared, with paired-question semantics left gated until approved.

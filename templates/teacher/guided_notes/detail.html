@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Guided Notes mapping</title></head>
+<body>
+  <main>
+    <h1>Guided Notes mapping</h1>
+    <dl>
+      <dt>Source workbook</dt><dd>{{ imported.original_filename }}</dd>
+      <dt>Worksheet</dt><dd>{{ imported.worksheet_name }}</dd>
+      <dt>Recognized layout</dt><dd>{{ imported.layout_kind }}</dd>
+      <dt>Prompt regions</dt><dd>{{ imported.prompt_count }}</dd>
+      <dt>Numbered sections</dt><dd>{{ imported.section_count }}</dd>
+    </dl>
+    <p>The workbook is retained unchanged. Paired prompt regions remain separate source entries; their quiz grouping follows the approved product decision.</p>
+    <table>
+      <thead><tr><th>Identifier</th><th>Section</th><th>Sub-item</th><th>Prompt</th><th>Answer target</th></tr></thead>
+      <tbody>
+      {% for prompt in imported.prompts %}
+        <tr><td>{{ prompt.prompt_id }}</td><td>{{ prompt.section_number }}</td><td>{{ prompt.sub_item|default:"—" }}</td><td>{{ prompt.prompt_text }}</td><td>{{ prompt.answer_target.range }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><a href="{% url 'guided_notes:import_workbook' %}">Import another workbook</a></p>
+  </main>
+</body>
+</html>
