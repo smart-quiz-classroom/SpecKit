@@ -11,6 +11,7 @@
 | T041、T053 | 活動狀態同步、作答與教師監看 | [三](#三活動同步作答與監看t041t053) |
 | T063 | 匯出至學習單副本 | [四](#四匯出至學習單副本t063) |
 | T067 | 端到端流程與操作紀錄 | [五](#五端到端與操作紀錄t067) |
+| T074 | Google Sheets 串接（取代 .xlsx 上傳） | [六](#六google-sheets-串接t074) |
 
 結果：✅ 通過；❌ → ✅ 表示第一輪不通過，修正後複驗通過（見[問題紀錄](#問題紀錄)）。
 
@@ -95,6 +96,8 @@ IP
 
 ## 二、學習單匯入（T031）
 
+> 本節於 2026-11-23 以當時的 `.xlsx` 上傳版本驗證。助教澄清須直接讀寫 Google Sheets 後，上傳功能已移除，匯入改由[第六節](#六google-sheets-串接t074)重新驗證。
+
 | # | 操作 | 預期結果 | 結果 | 備註 |
 |---|---|---|---|---|
 | 2-1 | 教師首頁 → Import Guided Notes → 上傳 `samples/guided-notes/single-question.xlsx` | 對應頁顯示：Prompt regions **6**、Numbered sections **6**；作答格為 G5:H5、G7:H7、G9:H9、G11:H11、G13:H13、G15:H15 | ✅ | Import ID：`34324306fde344ab97d940092dbd370e`（活動 single_question） |
@@ -134,6 +137,8 @@ IP
 
 ## 四、匯出至學習單副本（T063）
 
+> 本節於 2026-11-23 以當時的「下載 .xlsx 副本」版本驗證。現已改為直接寫回原 Google Sheets，由[第六節](#六google-sheets-串接t074)重新驗證。
+
 | # | 操作 | 預期結果 | 結果 | 備註 |
 |---|---|---|---|---|
 | 4-1 | 活動結束後，教師在活動列表按 Download Guided Notes copy | 下載一份新的 .xlsx | ✅ | |
@@ -155,6 +160,31 @@ IP
 
 ---
 
+## 六、Google Sheets 串接（T074）
+
+前置：依 [README](../README.md#google-cloud-設定第一次使用必做) 完成 Google Cloud 設定，設定 `GOOGLE_OAUTH_CLIENT_SECRETS_FILE` 後啟動伺服器，**用 `http://127.0.0.1:8000` 開啟**。
+在自己的 Google 雲端硬碟各複製一份「單題範本」與「題組＋單題範本」。
+
+| # | 操作 | 預期結果 | 結果 | 備註 |
+|---|---|---|---|---|
+| 6-1 | 未設定 `GOOGLE_OAUTH_CLIENT_SECRETS_FILE` 時開啟 Import Guided Notes | 顯示需要設定的說明，沒有匯入表單 | | |
+| 6-2 | 設定後開啟 Import Guided Notes → Connect Google account，兩項權限都勾選 | 跳到 Google 授權頁；同意後回到匯入頁，顯示 Google account connected，**並列出雲端硬碟裡的試算表**（最近修改的在前） | | |
+| 6-2a | 在搜尋框輸入範本名稱的一部分 | 只列出名稱符合的試算表 | | |
+| 6-2b | Disconnect 後重新連接，這次把「查看 Google 雲端硬碟檔案」的勾勾拿掉 | 顯示 Some access was not granted，要求重新連接 | | |
+| 6-3 | 在單題範本那一列按 Import | 對應頁顯示 Prompt regions 6、Numbered sections 6；作答格為 G5:H5…G15:H15；試算表名稱可點開 | | |
+| 6-4 | 在題組＋單題範本那一列按 Import | Prompt regions 6、Numbered sections 4；小題作答格為 H5、H6、H8、H9 | | |
+| 6-5 | 清單中只出現試算表，不會出現 Google 文件、簡報或資料夾 | 只有試算表 | | |
+| 6-6 | 清單中找一份只能檢視的試算表（例如課程提供的原始範本） | 標示「View only — make a copy…」，沒有 Import 按鈕；直接送出匯入也會被拒絕並提示建立副本 | | |
+| 6-7 | （模擬助教的學習單）在試算表上方插入幾列、把「題號」改成「編號」、多加一題後匯入 | 仍能正確辨識，題數與修改後一致 | | |
+| 6-8 | 用單題範本建立活動，跑完（至少兩組作答）並 End | 與第三節相同 | | |
+| 6-9 | 按 Write winning answers to Google Sheet | 顯示「Wrote N winning answer(s)…」；在 Google Sheets 中，搶答成功的答案出現在對應作答格，其餘格子、格式、合併儲存格都沒變 | | |
+| 6-10 | 再按一次 Write winning answers to Google Sheet | 顯示 Export failed（作答格已有內容），試算表沒有任何變化 | | |
+| 6-11 | 用題組範本建立活動、跑完並寫回 | 小題答案寫在「（1）」「（2）」右邊的格子，標記本身沒有被覆蓋 | ✅ | 2026-11-23 18:15，「軟工期末專案_題組_範例 的副本」（活動 6）寫回 1 個答案，人工確認寫入成功 |
+| 6-12 | 匯入後在 Google Sheets 表格上方插入一列，再寫回 | 顯示版面已變更的錯誤，試算表沒有任何變化 | | |
+| 6-13 | 按 Disconnect Google account，再嘗試匯入 | 回到需要連接 Google 帳號的畫面 | | |
+| 6-14 | 學生帳號開啟 `/manage/guided-notes/` | 403 | | |
+| 6-15 | Results 頁的 Activity log | 有 guided_notes_import（含 spreadsheet_id）與 guided_notes_export 紀錄 | | |
+
 ## 問題紀錄
 
 驗證中發現的問題、處理方式與狀態。前三項是開始人工驗證前就發現的問題。
@@ -167,3 +197,4 @@ IP
 | 3 | 準備驗證環境 | 教師首頁沒有通往活動頁 `/teacher/activities/` 的連結；匯入對應頁也沒有「用這份學習單建立活動」的入口，Import ID 必須手動複製 | 操作不直覺，Demo 時需要手動輸入網址 | 教師首頁加入 Activities 連結；匯入對應頁加入「Create an activity from this workbook」，活動頁自動帶入 Import ID 並依序列出題目，方便對照輸入標準答案；建立失敗時保留已輸入的內容 | 已修正，已複驗 |
 | 4 | 3-4 | 教師按 Start 後，學生活動列表的狀態會自動更新，但「Answer current question」作答連結要重新整理頁面才會出現 | 學生不知道可以作答了，必須手動重新整理 | 作答與結果連結一律輸出到頁面，由自動更新腳本依活動狀態顯示或隱藏 | 已修正，已複驗 |
 | 5 | 3-6 | 學生送出答案後，頁面直接顯示原始 JSON，例如 `{"accepted": true, "submitted_at": "2026-11-23T08:31:53.026000+00:00"}`，沒有回到作答頁或顯示友善訊息 | 學生看不懂結果，也要手動按上一頁；重複提交、題目已關閉等錯誤也會以 JSON 顯示 | 瀏覽器送出後回到作答頁並顯示訊息；作答頁顯示本組已送出的答案並隱藏輸入框；活動未開始時導回活動列表、已結束時導向結果頁。以 `Accept: application/json` 呼叫時維持原本的 JSON 回應（符合 contracts/http.md） | 已修正，已複驗 |
+| 6 | 6-9（Google Sheets 寫回） | 匯入的是只能檢視的課程範本，匯入成功，但活動結束後寫回時 Google 回傳 403；當時失敗訊息只顯示一次、沒有留下紀錄 | 整場活動跑完才發現無法寫回 | 匯入時以 Drive API 檢查是否可編輯，只能檢視的試算表標示 View only 並拒絕匯入、提示建立副本；寫回失敗記入操作紀錄（`guided_notes_export_failed`）並附上 Google 的錯誤說明 | 已修正，已複驗（改用可編輯的副本後寫回成功，見 6-11） |
