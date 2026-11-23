@@ -84,6 +84,9 @@ TIME_ZONE = "Asia/Taipei"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+# Project-level assets such as static/js/activity-polling.js live outside any
+# app, so they must be listed explicitly to be found and served.
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
