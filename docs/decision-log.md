@@ -47,6 +47,24 @@ The initial local Teacher is bootstrapped with Django `createsuperuser`; the
 Teacher interface creates Student accounts. Teacher-to-Teacher creation remains
 unimplemented pending the open decision about creating other Teacher accounts.
 
+## Implemented Proposal Awaiting Team Confirmation
+
+**Question advancement (T070, 2026-11-23).** Implemented so that one activity
+can run more than one question. The rule below is a proposal and needs team
+confirmation:
+
+- Only the activity's owning Teacher advances questions, manually, by pressing
+  "Next question".
+- Questions run in source order (the order they were imported) and advance one
+  way; there is no going back and no automatic timer.
+- When the Teacher advances, the previous question closes immediately: later
+  submissions for it are rejected.
+- On the last question, "Next question" is unavailable; the Teacher ends the
+  activity instead.
+
+Verification: `uv run python manage.py test` ran 68 tests, all passing
+(2026-11-23). Manual browser review is still pending.
+
 ## Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.

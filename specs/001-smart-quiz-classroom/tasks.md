@@ -111,9 +111,9 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 003
 
-- [X] T032 [P] [US3] Add activity transition service tests in `tests/unit/activities/test_lifecycle.py`; acceptance: approved states/transitions and invalid-transition outcomes from T007 are specified and covered.
-- [X] T033 [P] [US3] Add polling response and permission tests in `tests/integration/activities/test_state_endpoint.py`; acceptance: response fields and state-version behavior match `contracts/http.md`, with access rejected outside the activity scope.
-- [X] T034 [P] [US3] Add Teacher monitor visibility tests in `tests/integration/activities/test_teacher_monitor.py`; acceptance: Teachers with activity scope can see in-progress submissions while Students cannot access the monitor response.
+- [X] T032 [P] [US3] Add activity transition service tests in `tests/integration/activities/test_activity_management.py` and `tests/integration/activities/test_question_advancement.py`; acceptance: approved states/transitions and invalid-transition outcomes from T007 are specified and covered.
+- [X] T033 [P] [US3] Add polling response and permission tests in `tests/integration/activities/test_activity_management.py`; acceptance: response fields and state-version behavior match `contracts/http.md`, with access rejected outside the activity scope.
+- [X] T034 [P] [US3] Add Teacher monitor visibility tests in `tests/integration/activities/test_activity_management.py`; acceptance: Teachers with activity scope can see in-progress submissions while Students cannot access the monitor response.
 
 ### Implementation for Feature 003
 
@@ -121,7 +121,7 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 - [X] T036 [US3] Implement Teacher activity create/start/end views in `apps/activities/views.py`, `apps/activities/urls.py`, and `templates/teacher/activities/`; acceptance: only authorized Teachers can prepare and control activities.
 - [X] T037 [US3] Implement same-origin activity-state polling endpoint in `apps/activities/views.py` and `apps/activities/urls.py`; acceptance: response contains authoritative current state/question and a version or update marker, and excludes peer submissions.
 - [X] T038 [US3] Implement configurable polling client in `static/js/activity-polling.js` and Student templates in `templates/student/activities/`; acceptance: client refreshes the current state/question using the approved interval and does not make local state authoritative.
-- [ ] T039 [US3] Implement Teacher submission monitoring service and view in `apps/results/services.py`, `apps/results/views.py`, and `templates/teacher/activities/monitor.html`; acceptance: monitoring is role- and activity-scoped and shows only fields approved for Teachers.
+- [X] T039 [US3] Implement Teacher submission monitoring service and view in `apps/activities/views.py` (`teacher_submission_status`) and `templates/teacher/activities/monitor.html`; acceptance: monitoring is role- and activity-scoped and shows only fields approved for Teachers.
 - [X] T040 [US3] Complete Feature 003 automated tests in `tests/unit/activities/` and `tests/integration/activities/`; acceptance: T032-T034 pass, including shared state propagation contract and Teacher/Student access boundaries.
 - [ ] T041 [US3] Manually review synchronized state behavior across the approved number of browser clients using `specs/001-smart-quiz-classroom/quickstart.md`; acceptance: recorded propagation delay meets T007 and start/current-question/end states agree across clients.
 
@@ -139,11 +139,11 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 004
 
-- [ ] T042 [P] [US4] Add group submission authorization and duplicate tests in `tests/integration/submissions/test_group_submission.py`; acceptance: only an active member can submit for their server-resolved team while the quiz/question is open; an incorrect first answer still prevents resubmission, and a duplicate is rejected without replacing the first.
+- [X] T042 [P] [US4] Add group submission authorization and duplicate tests in `tests/integration/submissions/test_submission_scoring.py`; acceptance: only an active member can submit for their server-resolved team while the quiz/question is open; an incorrect first answer still prevents resubmission, and a duplicate is rejected without replacing the first.
 - [ ] T043 [P] [US4] Add transactional concurrency tests in `tests/integration/submissions/test_concurrent_submission.py`; acceptance: simultaneous requests from separate connections result in at most one accepted answer and lock/conflict outcomes follow the approved response contract.
-- [X] T044 [P] [US4] Add authoritative timestamp tests in `tests/unit/submissions/test_receipt_time.py`; acceptance: submitted time is server-generated at millisecond precision and client-supplied time is not authoritative (`data-model.md`: `AnswerTime` receipt timestamp).
-- [X] T045 [P] [US4] Add answer comparison tests in `tests/unit/answer_validation/test_answer_matching.py`; acceptance: cases cover the approved exact/normalized/variant rules and per-question evaluation (`data-model.md`: `Question` expected answer; `Answer` correctness result).
-- [ ] T046 [P] [US4] Add ranking and tie tests in `tests/unit/scoring/test_rankings.py`; acceptance: assert the exact 1,1,3 rank sequence for two valid correct answers received in the same millisecond followed by the next answer, with points 3,3,1; also cover separate speed/correctness scores, 3/2/1 rank points, incorrect-answer speed exclusion, and any remaining approved tie rules from T008 (`data-model.md`: `Score` speed and correctness results).
+- [X] T044 [P] [US4] Add authoritative timestamp tests in `tests/integration/submissions/test_submission_scoring.py`; acceptance: submitted time is server-generated at millisecond precision and client-supplied time is not authoritative (`data-model.md`: `AnswerTime` receipt timestamp).
+- [X] T045 [P] [US4] Add answer comparison tests in `tests/integration/submissions/test_submission_scoring.py`; acceptance: cases cover the approved exact/normalized/variant rules and per-question evaluation (`data-model.md`: `Question` expected answer; `Answer` correctness result).
+- [X] T046 [P] [US4] Add ranking and tie tests in `tests/integration/submissions/test_submission_scoring.py`; acceptance: assert the exact 1,1,3 rank sequence for two valid correct answers received in the same millisecond followed by the next answer, with points 3,3,1; also cover separate speed/correctness scores, 3/2/1 rank points, incorrect-answer speed exclusion, and any remaining approved tie rules from T008 (`data-model.md`: `Score` speed and correctness results).
 
 ### Implementation for Feature 004
 
@@ -169,9 +169,9 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 
 ### Tests for Feature 005
 
-- [X] T054 [P] [US5] Add post-end Teacher/Student result visibility tests in `tests/integration/results/test_result_visibility.py`; acceptance: results are inaccessible to Students before end, available after end, and Teacher result scope follows approved permissions.
-- [X] T055 [P] [US5] Add export mapping tests for both samples in `tests/guided_notes/test_export.py`; acceptance: paired answers target adjacent blank cells, single prompts target merged answer regions, markers remain unchanged, and only winning answers are exported.
-- [X] T056 [P] [US5] Add workbook round-trip preservation tests in `tests/guided_notes/test_export_preservation.py`; acceptance: T025 structural comparison passes for worksheet name, Unicode text, values outside targets, merges, formatting, dimensions, and spacer rows.
+- [X] T054 [P] [US5] Add post-end Teacher/Student result visibility tests in `tests/integration/results/test_results_export.py`; acceptance: results are inaccessible to Students before end, available after end, and Teacher result scope follows approved permissions.
+- [X] T055 [P] [US5] Add export mapping tests for both samples in `tests/guided_notes/test_export_mapping.py` and `tests/integration/results/test_results_export.py`; acceptance: paired answers target adjacent blank cells, single prompts target merged answer regions, markers remain unchanged, and only winning answers are exported.
+- [X] T056 [P] [US5] Add workbook round-trip preservation tests in `tests/guided_notes/test_export_mapping.py` and `tests/guided_notes/test_layout_variants.py`; acceptance: T025 structural comparison passes for worksheet name, Unicode text, values outside targets, merges, formatting, dimensions, and spacer rows.
 
 ### Implementation for Feature 005
 
@@ -179,7 +179,7 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 - [X] T058 [US5] Implement Teacher results interface in `apps/results/views.py`, `apps/results/urls.py`, and `templates/teacher/results/`; acceptance: authorized Teachers can review per-question submissions, rankings, and separate scores.
 - [X] T059 [US5] Implement Student results interface in `apps/results/views.py` and `templates/student/results/`; acceptance: Student sees only approved result fields after activity completion and cannot fetch results early.
 - [X] T060 [US5] Implement winning-answer workbook export in `apps/guided_notes/exporter.py` and `apps/guided_notes/services.py`; acceptance: exporter writes only mapped blank answer targets in a newly generated copy and leaves the uploaded source workbook unchanged.
-- [X] T061 [US5] Implement Teacher export action and operation logging in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `apps/operation_log/services.py`; acceptance: export is Teacher-authorized, recorded, and returns the approved output artifact.
+- [X] T061 [US5] Implement Teacher export action and operation logging in `apps/guided_notes/views.py`, `apps/guided_notes/urls.py`, and `apps/operation_log/services.py` (service added in T072); acceptance: export is Teacher-authorized, recorded, and returns the approved output artifact.
 - [X] T062 [US5] Complete Feature 005 automated tests in `tests/integration/results/` and `tests/guided_notes/`; acceptance: T054-T056 pass for both workbook samples and role-based results visibility.
 - [ ] T063 [US5] Manually compare each newly generated export copy against its uploaded original in `samples/guided-notes/`; acceptance: reviewer records that only intended answer cells changed and worksheet content, markers, merges, formatting, dimensions, and spacer rows were preserved.
 
@@ -192,7 +192,7 @@ description: "Ordered implementation tasks for Smart Quiz Classroom MVP"
 **Purpose**: Confirm requirements, architecture references, and the local verification guide remain aligned.
 
 - [ ] T064 [P] Update `specs/001-smart-quiz-classroom/plan.md`, `data-model.md`, `contracts/`, and `quickstart.md` for approved design decisions; acceptance: documents describe the same implemented routes, entities, state rules, and ranking policy.
-- [ ] T065 Compare implemented module boundaries and entities with `diagrams/component.puml`, `diagrams/class.puml`, and `diagrams/sequence.puml`; acceptance: approved differences are recorded and inaccurate diagrams are updated and regenerated as PNGs in `diagrams/`.
+- [X] T065 Compare implemented module boundaries and entities with `diagrams/component.puml`, `diagrams/class.puml`, and `diagrams/sequence.puml`; acceptance: approved differences are recorded and inaccurate diagrams are updated and regenerated as PNGs in `diagrams/`.
 - [ ] T066 Run the complete automated suite and record results in `docs/decision-log.md`; acceptance: test command, pass/fail counts, and unresolved failures are recorded without claiming unsupported completion.
 - [ ] T067 Complete human end-to-end review using `specs/001-smart-quiz-classroom/quickstart.md`; acceptance: Teacher import-to-export and Student group-submission/result flows are recorded with evidence for role isolation and worksheet preservation.
 
@@ -245,5 +245,8 @@ Do not implement behavior whose product decision remains unresolved. Keep the se
 ## Phase 9: Convergence
 
 - [ ] T068 After T007 approves activity ownership and participant access rules, complete the shared activity-scope authorization service in `apps/accounts/permissions.py` and its tests in `tests/unit/accounts/test_permissions.py` and `tests/integration/activities/`; acceptance: activity views fail closed for out-of-scope Teachers and Students using only the approved access rules (T018, Constitution II; partial).
+- [X] T070 [US3] Implement Teacher-driven question advancement in `apps/activities/services.py` (`advance_question`), `apps/activities/views.py`, `apps/activities/urls.py`, `templates/teacher/activities/list.html`, `templates/teacher/activities/monitor.html`, `templates/student/activities/answer.html`, and `static/js/activity-polling.js`, with tests in `tests/integration/activities/test_question_advancement.py`; acceptance: only the owning Teacher can advance a started activity one question forward in source order, advancing past the last question is rejected, the previous question stops accepting submissions, `state_version` increments, the state poll and Teacher monitor report the current question position, and the Student answer page follows the new question or the results page after end. Verified 2026-11-23: `uv run python manage.py test` ran 68 tests (full suite), all passing. Pending: team confirmation of the advancement rule (see `docs/decision-log.md`) and manual browser review.
+- [X] T071 [US2] Harden Guided Notes header detection for layouts that differ from the samples in `apps/guided_notes/layout_parser.py`, with tests in `tests/guided_notes/test_layout_variants.py`; acceptance: generated workbooks with a shifted table, ten questions without spacer rows, a three-item group, unmerged answer cells, an extra worksheet, English or synonym headers (編號/內容/填答, 序號/題幹/答案), and spaced labels all import and export into exactly the expected blank cells, while unrecognized headers fail with a clear error.
+- [X] T072 Implement operation logging in `apps/operation_log/services.py` and call it from `apps/accounts/services.py`, `apps/activities/services.py`, `apps/activities/views.py`, `apps/submissions/services.py`, and `apps/guided_notes/views.py`; show the activity log on the Teacher results page and in read-only Django admin; tests in `tests/integration/test_operation_log.py`; acceptance: team/student setup, Guided Notes import/export, activity create/start/next/end, and accepted or rejected (duplicate, question closed) answers each create one record matching `diagrams/sequence.puml`.
 - [ ] T069 Reconcile `specs/001-smart-quiz-classroom/spec.md` FR-005/FR-022 and `docs/common-requirements.md` with the confirmed Teacher-assigned globally stable Team membership and direct Question-to-Activity relationship; acceptance: the specification distinguishes unresolved activity joining from confirmed Team assignment and no longer marks the approved relationship as undecided (FR-005, FR-022; partial).
 

@@ -26,11 +26,13 @@ Notes --> TeacherUI : Numbered sections, prompt entries, blank answer targets
 Teacher -> TeacherUI : Enter reference answers during preparation
 TeacherUI -> Eval : Associate reference answers with questions
 Teacher -> TeacherUI : Create and start activity
-TeacherUI -> Sync : Start activity
+TeacherUI -> Sync : Start activity (current question = first question)
+Sync -> OpLog : Record activity started
 Sync --> TeacherUI : Active state and current question
 Sync --> StudentUI : Synchronized active state and current question
 
-GroupA -> StudentUI : Submit answer for question Q
+loop Each question, in source order
+GroupA -> StudentUI : Submit answer for current question Q
 StudentUI -> Permissions : authorize Student and resolve team
 Permissions --> StudentUI : authorized team
 StudentUI -> Submit : Team, Q, answer
@@ -41,7 +43,7 @@ alt First submission while open
   Submit -> OpLog : Record accepted submission
 else Duplicate or question closed
   Submit --> StudentUI : Reject; retain first answer
-  Submit -> OpLog : Record rejection
+  Submit -> OpLog : Record rejection (duplicate / question closed)
 end
 GroupB -> StudentUI : Submit answer for question Q
 StudentUI -> Permissions : authorize Student and resolve team
@@ -54,7 +56,7 @@ alt First submission while open
   Submit -> OpLog : Record accepted submission
 else Duplicate or question closed
   Submit --> StudentUI : Reject; retain first answer
-  Submit -> OpLog : Record rejection
+  Submit -> OpLog : Record rejection (duplicate / question closed)
 end
 
 note over StudentUI
@@ -66,7 +68,15 @@ Teacher -> TeacherUI : Monitor submissions
 TeacherUI -> Submit : Request monitoring view
 Submit --> TeacherUI : Submissions and receipt times
 
-Submit -> Eval : Evaluate each question separately
+opt Another question remains
+  Teacher -> TeacherUI : Next question
+  TeacherUI -> Sync : Advance current question; increment state version
+  Sync -> OpLog : Record question advanced
+  Sync --> StudentUI : Answer page follows the new question;\nlate answers to Q are rejected
+end
+end
+
+Submit -> Eval : Per-question evaluation (run as each answer is accepted)
 note over Eval
 Compare each submission with the Teacher-entered reference answer.
 Only correct submissions participate in speed ranking.
@@ -84,6 +94,7 @@ end note
 
 Teacher -> TeacherUI : End activity
 TeacherUI -> Sync : End activity
+Sync -> OpLog : Record activity ended
 Sync --> TeacherUI : Ended state
 Sync --> StudentUI : Synchronized ended state
 StudentUI -> Results : Request results after activity end
@@ -91,6 +102,7 @@ Results --> StudentUI : Results and rankings
 Teacher -> TeacherUI : Export winning answers
 TeacherUI -> Notes : Write mapped blank targets into a new copy
 Notes --> TeacherUI : New workbook copy with original worksheet structure preserved
+TeacherUI -> OpLog : Record Guided Notes export
 
 note over Notes
 For paired prompts, preserve the full-width sub-item marker
