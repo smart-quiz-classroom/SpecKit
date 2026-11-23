@@ -23,6 +23,7 @@ and permission boundaries are the contract.
 | `POST /teacher/activities/` | Teacher | Creates an activity from an imported Guided Notes source. |
 | `POST /teacher/activities/{activity_id}/start/` | Teacher | Starts an eligible activity and publishes the active state. |
 | `POST /teacher/activities/{activity_id}/end/` | Teacher | Ends the activity and unlocks the approved result view. |
+| `POST /teacher/activities/{activity_id}/next/` | Owning Teacher | Moves a started activity to its next question in source order and increments `state_version`. Rejected with `400` on the last question or when the activity is not started. Optional form field `return_to=monitor` redirects back to the monitor page. |
 | `GET /activities/{activity_id}/state/` | Teacher or Student | Returns the caller-safe activity state/current-question snapshot for polling. |
 | `GET /teacher/activities/{activity_id}/submissions/` | Teacher | Returns submissions and receipt times for the Teacher's activity. |
 | `POST /activities/{activity_id}/answers/` | Student | Accepts one answer for the caller's team and question while the activity is active. |
@@ -40,7 +41,11 @@ Proposed fields:
   "state_version": "<monotonic version or update timestamp>",
   "current_question": {
     "id": "<id>",
-    "prompt": "<optional text>"
+    "number": "<displayed section number>",
+    "sub_item": "<marker or empty>",
+    "prompt": "<optional text>",
+    "index": "<1-based position of the current question>",
+    "total": "<number of questions in the activity>"
   },
   "own_submission": "<status or null>"
 }

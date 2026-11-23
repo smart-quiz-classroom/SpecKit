@@ -24,3 +24,27 @@ def transition_activity(activity_id, *, actor, target_state):
     activity.state_version += 1
     activity.save()
     return activity
+
+
+@transaction.atomic
+def advance_question(activity_id, *, actor):
+    """Move a started activity to its next question in source (pk) order.
+
+    Questions advance one way only. The previous question closes as soon as the
+    current question changes, because submissions are accepted only for the
+    activity's current question.
+    """
+    activity = Activity.objects.select_for_update().get(pk=activity_id)
+    if activity.teacher_id != actor.pk:
+        raise PermissionError("Only the activity's Teacher may change its question.")
+    if activity.state != Activity.State.STARTED:
+        raise ValidationError("Questions can only be advanced while the activity is started.")
+    next_question = (
+        activity.questions.filter(pk__gt=activity.current_question_id).order_by("pk").first()
+    )
+    if next_question is None:
+        raise ValidationError("This is the last question. End the activity instead.")
+    activity.current_question = next_question
+    activity.state_version += 1
+    activity.save()
+    return activity

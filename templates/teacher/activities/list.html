@@ -8,6 +8,8 @@
 <button>Create activity</button></form>
 {% for activity in activities %}<section><h2>{{ activity.title }}</h2><p>{{ activity.state }} · {{ activity.questions.count }} questions</p>
 {% if activity.state == 'preparing' %}<form method="post" action="{% url 'activities:start_activity' activity.pk %}">{% csrf_token %}<button>Start</button></form>{% endif %}
-{% if activity.state == 'started' %}<form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
+{% if activity.state == 'started' %}{% with position=activity.question_position %}<p>Current question: {{ position.0 }} / {{ position.1 }}</p>{% endwith %}
+{% if activity.has_next_question %}<form method="post" action="{% url 'activities:next_question' activity.pk %}">{% csrf_token %}<button>Next question</button></form>{% endif %}
+<form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
 {% if activity.state == 'ended' %}<a href="{% url 'results:activity_results' activity.pk %}">Results</a> <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button>Download Guided Notes copy</button></form>{% endif %}
 <a href="{% url 'activities:monitor' activity.pk %}">Monitor</a></section>{% endfor %}</main></body></html>

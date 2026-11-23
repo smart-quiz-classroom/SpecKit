@@ -1,4 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Submit answer</title></head><body><main>
-<h1>{{ activity.title }}</h1><p>{{ question.number }}{% if question.sub_item %} ({{ question.sub_item }}){% endif %}: {{ question.prompt }}</p>
+{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Submit answer</title></head><body><main>
+<h1>{{ activity.title }}</h1><p data-state>{{ activity.state }}</p><p>{{ question.number }}{% if question.sub_item %} ({{ question.sub_item }}){% endif %}: {{ question.prompt }}</p>
 <form method="post" action="{% url 'submissions:submit_answer' activity.pk %}">{% csrf_token %}<input type="hidden" name="question_id" value="{{ question.pk }}"><label>Answer <input name="answer_text" required></label><button>Submit</button></form>
+<script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}" data-question-id="{{ question.pk }}" data-results-url="{% url 'results:activity_results' activity.pk %}"></script>
 </main></body></html>

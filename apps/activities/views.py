@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.models import TeamMembership
 from apps.accounts.permissions import is_student, is_teacher, require_teacher
 from apps.activities.models import Activity, Question
-from apps.activities.services import transition_activity
+from apps.activities.services import advance_question, transition_activity
 from apps.submissions.models import Answer
 from apps.accounts.models import Team
 from apps.guided_notes.exceptions import GuidedNotesError
@@ -58,6 +58,29 @@ def set_activity_state(request, activity_id, target_state):
     return redirect("activities:teacher_activities")
 
 
+@login_required
+@require_POST
+def next_question(request, activity_id):
+    require_teacher(request.user)
+    activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    try:
+        advance_question(activity.pk, actor=request.user)
+    except ValidationError as exc:
+        return JsonResponse({"error": exc.messages[0]}, status=400)
+    if request.POST.get("return_to") == "monitor":
+        return redirect("activities:monitor", activity_id=activity.pk)
+    return redirect("activities:teacher_activities")
+
+
+def _question_payload(activity, question):
+    if question is None:
+        return None
+    index, total = activity.question_position()
+    return {"id": question.pk, "number": question.number,
+            "sub_item": question.sub_item, "prompt": question.prompt,
+            "index": index, "total": total}
+
+
 def _authorized_activity(request, activity_id):
     if is_teacher(request.user):
         return get_object_or_404(Activity, pk=activity_id, teacher=request.user)
@@ -77,9 +100,7 @@ def activity_state(request, activity_id):
         "activity_id": activity.pk, "state": activity.state,
         "state_version": activity.state_version,
         "updated_at": activity.updated_at.isoformat(),
-        "current_question": ({"id": question.pk, "number": question.number,
-                              "sub_item": question.sub_item, "prompt": question.prompt}
-                             if question else None),
+        "current_question": _question_payload(activity, question),
         "own_submission": None,
     })
 
@@ -115,4 +136,11 @@ def teacher_submission_status(request, activity_id):
                       "answer": answer.text if answer else None,
                       "is_correct": answer.is_correct if answer else None,
                       "submitted_at": answer.receipt_time.submitted_at.isoformat() if answer else None})
-    return JsonResponse({"state": activity.state, "teams": teams})
+    return JsonResponse({
+        "state": activity.state,
+        "state_version": activity.state_version,
+        "current_question": _question_payload(
+            activity, question if activity.state == Activity.State.STARTED else None),
+        "has_next_question": activity.state == Activity.State.STARTED and activity.has_next_question,
+        "teams": teams,
+    })
