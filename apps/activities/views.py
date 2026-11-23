@@ -13,6 +13,7 @@ from apps.submissions.models import Answer
 from apps.accounts.models import Team
 from apps.guided_notes.exceptions import GuidedNotesError
 from apps.guided_notes.services import load_import
+from apps.operation_log.services import Operation, record
 
 
 @login_required
@@ -37,6 +38,8 @@ def teacher_activities(request):
                         sub_item=prompt.sub_item or "", prompt=prompt.prompt_text,
                         expected_answer=answer,
                     )
+                record(Operation.ACTIVITY_CREATED, actor=request.user, activity=activity,
+                       import_id=imported.import_id, question_count=imported.prompt_count)
             return redirect("activities:teacher_activities")
         except (GuidedNotesError, ValidationError) as exc:
             error = str(exc)

@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.activities.models import Activity
+from apps.operation_log.services import Operation, record
 
 
 @transaction.atomic
@@ -23,6 +24,10 @@ def transition_activity(activity_id, *, actor, target_state):
     activity.state = target_state
     activity.state_version += 1
     activity.save()
+    record(
+        Operation.ACTIVITY_STARTED if target_state == Activity.State.STARTED else Operation.ACTIVITY_ENDED,
+        actor=actor, activity=activity, question_id=activity.current_question_id,
+    )
     return activity
 
 
@@ -47,4 +52,7 @@ def advance_question(activity_id, *, actor):
     activity.current_question = next_question
     activity.state_version += 1
     activity.save()
+    record(Operation.QUESTION_ADVANCED, actor=actor, activity=activity,
+           question_id=next_question.pk, number=next_question.number,
+           sub_item=next_question.sub_item)
     return activity

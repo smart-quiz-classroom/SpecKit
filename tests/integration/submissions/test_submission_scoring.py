@@ -1,4 +1,4 @@
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from datetime import datetime, timezone as datetime_timezone
 from unittest.mock import patch
@@ -48,6 +48,20 @@ class SubmissionScoringTests(TestCase):
         self.assertEqual([score.correctness_points for score in scores], [3, 3])
         self.assertTrue(all(score.speed_rank is not None for score in scores))
 
+    def test_incorrect_first_answer_still_blocks_resubmission(self):
+        wrong = self.submit(0, "wrong")
+        self.assertFalse(wrong.is_correct)
+        with self.assertRaises(DuplicateSubmission):
+            self.submit(0, "exact")
+        self.assertEqual(Answer.objects.get(team=self.teams[0], question=self.question).text, "wrong")
+
+    def test_student_without_team_cannot_submit(self):
+        loner = Account.objects.create_student(username="no-team", password="x")
+        with self.assertRaises(PermissionDenied):
+            submit_answer(student=loner, activity_id=self.activity.pk,
+                          question_id=self.question.pk, answer_text="exact")
+        self.assertFalse(Answer.objects.filter(question=self.question).exists())
+
     def test_question_must_belong_to_activity(self):
         other = Activity.objects.create(teacher=self.teacher, title="Other")
         question = Question.objects.create(activity=other, number="2", expected_answer="x")
@@ -57,7 +71,7 @@ class SubmissionScoringTests(TestCase):
 
     def test_speed_competition_tie_awards_one_one_three_and_three_three_one(self):
         t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
-        with patch("apps.submissions.services.timezone.now", side_effect=[t0, t0, t0.replace(microsecond=1000)]):
+        with patch("apps.submissions.services.server_receipt_time", side_effect=[t0, t0, t0.replace(microsecond=1000)]):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
         self.assertEqual([score.speed_rank for score in scores], [1, 1, 3])
@@ -66,7 +80,7 @@ class SubmissionScoringTests(TestCase):
     def test_speed_top_three_points_are_three_two_one(self):
         base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
         moments = [base, base.replace(microsecond=1000), base.replace(microsecond=2000)]
-        with patch("apps.submissions.services.timezone.now", side_effect=moments):
+        with patch("apps.submissions.services.server_receipt_time", side_effect=moments):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
         self.assertEqual([score.speed_rank for score in scores], [1, 2, 3])
