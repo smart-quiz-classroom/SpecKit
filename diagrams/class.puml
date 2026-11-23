@@ -1,4 +1,4 @@
-﻿@startuml
+@startuml
 title Smart Quiz Classroom MVP - Logical Class Diagram
 hide methods
 skinparam classAttributeIconSize 0
@@ -93,7 +93,7 @@ note right of AnswerTarget
 For paired sample prompts, preserve the full-width
 sub-item marker and use its adjacent blank cell.
 For a single prompt, use the blank merged answer area.
-Export into a newly generated copy; leave the uploaded original unchanged.
+Answers are written into these cells of the original Google Sheets spreadsheet.
 These are layout concepts, not approved tables.
 end note
 

@@ -16,7 +16,7 @@ The existing PlantUML diagrams are the primary architecture reference. The impor
 
 **Primary Dependencies**: Django 5.2.19 and `openpyxl` 3.1.5 are locked for the current implementation. Use `uv` to manage Python dependencies. Use Django templates, session authentication, permissions, CSRF protection, and test runner. No frontend framework is proposed.
 
-**Storage**: SQLite for local operation. Store uploaded `.xlsx` workbooks locally and export winning answers into a newly generated copy; never modify the uploaded source workbook.
+**Storage**: SQLite for local operation. Guided Notes live in the Teacher's Google Sheets and are read and written through the Google Sheets API v4 (`google-auth`, `google-auth-oauthlib`, `requests`); only a small import manifest (spreadsheet ID and discovered answer cells) is stored locally under `media/`. Winning answers are written into the original spreadsheet's blank answer cells.
 
 **Testing**: Django `TestCase` and test client for domain, view, permissions, visibility, and import/export checks. Use `TransactionTestCase` and separate database connections for duplicate and simultaneous-submission scenarios.
 
@@ -28,7 +28,7 @@ The existing PlantUML diagrams are the primary architecture reference. The impor
 
 **Constraints**: The server owns activity state and submission timestamps. Enforce one accepted submission per group per question in the database. Keep student responses isolated until activity end. Speed and correctness scores are separate. Correctness-ranking tie/order rules, cross-question aggregation, question grouping, and answer normalization remain deferred; do not implement those rules by assumption.
 
-**Scale/Scope**: MVP only: Teacher and Student roles, the two supplied Guided Notes layouts, group submissions, synchronized activity states, monitoring, results, ranking, and export. Group and device counts remain unspecified. Workbook input is confirmed as uploaded local `.xlsx` files exported from Google Sheets.
+**Scale/Scope**: MVP only: Teacher and Student roles, the two supplied Guided Notes layouts, group submissions, synchronized activity states, monitoring, results, ranking, and export. Group and device counts remain unspecified. Guided Notes are accessed directly in Google Sheets (TA clarification, 2026-11-23).
 
 ## Constitution Check
 
@@ -41,7 +41,7 @@ The existing PlantUML diagrams are the primary architecture reference. The impor
 | Data integrity | Server receipt time at millisecond precision; database uniqueness for one answer per team/question; short atomic submission flow. | Pass; correctness-ranking ties and aggregation remain gated |
 | Security | Enforce role and activity/team scope on every endpoint; keep CSRF enabled; do not commit secrets. | Pass |
 | Testing and verification | Plan automated tests for requested rules and human verification of UI and worksheet output. | Pass |
-| Guided Notes compatibility | Import uploaded local .xlsx workbooks exported from Google Sheets; export to a new copy; detect structure dynamically and preserve formatting/markers. | Pass |
+| Guided Notes compatibility | Read and write the Teacher's Google Sheets through the Sheets API after OAuth sign-in; detect structure dynamically from cell values and merges; write only blank answer cells and preserve everything else. | Pass |
 | Diagram-first design | Use `diagrams/component.puml`, `class.puml`, and `sequence.puml` as primary references. | Pass |
 | Development documentation | Keep specification, plan, research, data model, contracts, quickstart, and diagrams aligned. | Pass |
 
@@ -93,7 +93,7 @@ Question grouping and unresolved correctness-ranking rules block completion of a
 1. **Scoring and ranking**: Simultaneous correct speed answers at the same millisecond share rank and skip the next rank, with ranks 1, 1, 3 receiving 3, 3, 1 points. Define correctness-rank eligibility/order, other correctness-ranking ties, and whether per-question points aggregate across the activity.
 2. **Answer matching**: Define exact comparison, whitespace/case/punctuation handling, and accepted variants for the Teacher-entered answer key.
 3. **Grouped Guided Notes questions**: Decide whether paired prompts with full-width numbered sub-item markers are one grouped question or two separately played questions, and whether one submission applies to a sub-item or its numbered section.
-4. **Guided Notes validation**: Define handling for malformed or unsupported `.xlsx` layouts, missing prompt/answer mappings, and nonblank export targets.
+4. **Guided Notes validation**: Define handling for malformed or unsupported spreadsheet layouts, missing prompt/answer mappings, nonblank export targets, layouts changed after import, and Google authorization or access failures.
 5. **Activity behavior**: Approve state names/transitions, question advancement control, behavior when submission races with activity end, and recovery after a disconnected client.
 6. **Local operation envelope**: Confirm same-host versus classroom-LAN clients, internet requirement, expected concurrent groups/devices, and acceptable synchronization delay. These decide final polling value and whether SQLite remains suitable.
 
@@ -133,7 +133,7 @@ tests/
   unit/
   integration/
   guided_notes/
-media/                    # local uploaded workbook and generated export copy
+media/                    # Guided Notes import manifests (spreadsheet ID + answer-cell map)
 specs/001-smart-quiz-classroom/
   spec.md
   plan.md
