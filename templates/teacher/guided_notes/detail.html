@@ -21,7 +21,8 @@
       {% endfor %}
       </tbody>
     </table>
-    <p><a href="{% url 'guided_notes:import_workbook' %}">Import another workbook</a></p>
+    <p><a href="{% url 'activities:teacher_activities' %}?import_id={{ imported.import_id|urlencode }}">Create an activity from this workbook</a></p>
+    <p><a href="{% url 'guided_notes:import_workbook' %}">Import another workbook</a> · <a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a></p>
   </main>
 </body>
 </html>

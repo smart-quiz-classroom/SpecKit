@@ -42,10 +42,23 @@ def teacher_activities(request):
                        import_id=imported.import_id, question_count=imported.prompt_count)
             return redirect("activities:teacher_activities")
         except (GuidedNotesError, ValidationError) as exc:
-            error = str(exc)
+            error = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+    # Prefill the form (from the mapping page link or a failed submission) and
+    # list the imported prompts so each answer line matches its question.
+    form_import_id = (request.POST.get("import_id") or request.GET.get("import_id") or "").strip()
+    form_import = None
+    if form_import_id:
+        try:
+            form_import = load_import(form_import_id, owner=request.user)
+        except GuidedNotesError:
+            form_import = None
     return render(request, "teacher/activities/list.html", {
         "activities": Activity.objects.filter(teacher=request.user).prefetch_related("questions"),
         "error": error,
+        "form_import_id": form_import_id,
+        "form_import": form_import,
+        "form_title": request.POST.get("title", ""),
+        "form_answers": request.POST.get("answers", ""),
     })
 
 

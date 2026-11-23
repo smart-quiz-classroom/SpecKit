@@ -23,6 +23,11 @@
         }
       }
       if (stateNode) stateNode.textContent = data.state;
+      // Activity list: show the link that matches the server's current state.
+      const answerLink = section.querySelector("[data-answer-link]");
+      const resultsLink = section.querySelector("[data-results-link]");
+      if (answerLink) answerLink.hidden = data.state !== "started";
+      if (resultsLink) resultsLink.hidden = data.state !== "ended";
       if (questionNode) {
         const q = data.current_question;
         questionNode.textContent = q
