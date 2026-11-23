@@ -5,17 +5,15 @@ See docs/manual-verification.md, issue log #2-#5.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import Account, Team, TeamMembership
 from apps.activities.models import Activity, Question
 from apps.activities.services import transition_activity
-from apps.guided_notes.services import import_workbook
+from tests.guided_notes.sheets_fakes import import_sample
 from apps.submissions.models import Answer
 
-SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "guided-notes" / "single-question.xlsx"
 
 
 class ManualReviewFixTests(TestCase):
@@ -55,7 +53,7 @@ class ManualReviewFixTests(TestCase):
 
     # Issue #3: navigation and creating an activity from an import.
     def test_teacher_can_reach_activities_and_create_from_mapping_page(self):
-        imported = import_workbook(SimpleUploadedFile("notes.xlsx", SAMPLE.read_bytes()), owner=self.teacher)
+        imported, _sheets = import_sample(self.teacher)
         self.client.force_login(self.teacher)
         activities_url = reverse("activities:teacher_activities")
         self.assertContains(self.client.get(reverse("accounts:teacher_dashboard")), activities_url)
@@ -67,7 +65,7 @@ class ManualReviewFixTests(TestCase):
         self.assertContains(form, "<li>", count=imported.prompt_count)
 
     def test_failed_activity_creation_keeps_entered_values_and_clean_error(self):
-        imported = import_workbook(SimpleUploadedFile("notes.xlsx", SAMPLE.read_bytes()), owner=self.teacher)
+        imported, _sheets = import_sample(self.teacher)
         self.client.force_login(self.teacher)
         response = self.client.post(reverse("activities:teacher_activities"), {
             "title": "Kept title", "import_id": imported.import_id, "answers": "only one"})

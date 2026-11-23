@@ -16,6 +16,7 @@ class Operation:
     ANSWER_ACCEPTED = "answer_accepted"
     ANSWER_REJECTED = "answer_rejected"
     GUIDED_NOTES_EXPORTED = "guided_notes_export"
+    GUIDED_NOTES_EXPORT_FAILED = "guided_notes_export_failed"
 
 
 def record(operation, *, actor=None, activity=None, **details):

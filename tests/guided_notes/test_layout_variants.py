@@ -1,18 +1,24 @@
 """Guided Notes layouts that differ from the supplied samples.
 
-The TA tests with a different Guided Notes workbook, so the parser must find
-question and answer cells from labels and merged ranges rather than positions.
-Each case builds a workbook in memory, imports it, exports answers into a copy,
-and checks that only the expected blank answer cells changed.
+The TA tests with a different Guided Notes spreadsheet, so the parser must
+find question and answer cells from labels and merged ranges rather than
+positions. Each case builds a layout, serves it through a fake Google Sheets
+API, imports it, writes answers back to the spreadsheet, reads it again, and
+checks that only the expected blank answer cells changed.
 """
 from io import BytesIO
 
-from django.test import SimpleTestCase
-from openpyxl import Workbook, load_workbook
+from tempfile import TemporaryDirectory
 
+from django.test import TestCase, override_settings
+from openpyxl import Workbook
+
+from apps.accounts.models import Account
 from apps.guided_notes.exceptions import UnsupportedGuidedNotesLayout
-from apps.guided_notes.exporter import write_answers_to_copy
+from apps.guided_notes.google_sheets import spreadsheet_url
 from apps.guided_notes.layout_parser import parse_workbook
+from apps.guided_notes.services import export_answers_to_sheet, import_google_sheet
+from tests.guided_notes.sheets_fakes import FakeSheetsClient, workbook_to_spreadsheet
 
 ZH = ("題號", "題目", "作答")
 
@@ -68,22 +74,43 @@ def build_workbook(sheet_title, header_row, first_col, labels, entries, *,
     return output.getvalue(), expected
 
 
-class LayoutVariantRoundTripTests(SimpleTestCase):
+class LayoutVariantRoundTripTests(TestCase):
+    def setUp(self):
+        self.media = TemporaryDirectory()
+        self.settings_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.settings_override.enable()
+        self.teacher = Account.objects.create_teacher(username="variant-teacher", password="x")
+
+    def tearDown(self):
+        self.settings_override.disable()
+        self.media.cleanup()
+
     def assert_round_trip(self, data, expected):
-        parsed = parse_workbook(data)
-        found = {prompt.prompt_id: prompt.answer_target["anchor"] for prompt in parsed.prompts}
+        spreadsheet = workbook_to_spreadsheet(data, spreadsheet_id="variant-sheet-0123456789")
+        client = FakeSheetsClient(spreadsheet)
+        imported = import_google_sheet(spreadsheet_url("variant-sheet-0123456789"),
+                                       owner=self.teacher, client=client)
+        found = {prompt.prompt_id: prompt.answer_target["anchor"] for prompt in imported.prompts}
         self.assertEqual(found, expected)
-        answers = {prompt_id: f"ANS-{prompt_id}" for prompt_id in found}
-        exported = write_answers_to_copy(data, parsed, answers)
-        source = load_workbook(BytesIO(data))[parsed.worksheet_name]
-        result = load_workbook(BytesIO(exported))[parsed.worksheet_name]
+        before = client.get_spreadsheet("variant-sheet-0123456789")
+        written = export_answers_to_sheet(imported, {pid: f"ANS-{pid}" for pid in found}, client=client)
+        self.assertEqual(written, len(expected))
+        title = imported.worksheet_name
         for prompt_id, coordinate in expected.items():
-            self.assertEqual(result[coordinate].value, f"ANS-{prompt_id}")
-        changed = {cell.coordinate for row in result.iter_rows() for cell in row
-                   if cell.value != source[cell.coordinate].value}
+            self.assertEqual(client.cell("variant-sheet-0123456789", title, coordinate), f"ANS-{prompt_id}")
+        after = client.get_spreadsheet("variant-sheet-0123456789")
+        changed = set()
+        for sheet_before, sheet_after in zip(before["sheets"], after["sheets"]):
+            self.assertEqual(sheet_before["merges"], sheet_after["merges"])
+            rows_b, rows_a = sheet_before["data"][0]["rowData"], sheet_after["data"][0]["rowData"]
+            for r in range(max(len(rows_b), len(rows_a))):
+                vals_b = rows_b[r]["values"] if r < len(rows_b) else []
+                vals_a = rows_a[r]["values"] if r < len(rows_a) else []
+                for c in range(max(len(vals_b), len(vals_a))):
+                    if (vals_b[c] if c < len(vals_b) else {}) != (vals_a[c] if c < len(vals_a) else {}):
+                        from openpyxl.utils import get_column_letter
+                        changed.add(f"{get_column_letter(c + 1)}{r + 1}")
         self.assertEqual(changed, set(expected.values()))
-        self.assertEqual({str(r) for r in result.merged_cells.ranges},
-                         {str(r) for r in source.merged_cells.ranges})
 
     def test_shifted_table_with_ten_questions_and_no_spacer_rows(self):
         self.assert_round_trip(*build_workbook(

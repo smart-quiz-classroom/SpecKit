@@ -2,17 +2,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from django.core.files.storage import default_storage
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import Account, Team, TeamMembership
 from apps.activities.models import Activity, Question
 from apps.activities.services import transition_activity
-from apps.guided_notes.services import import_workbook
+from tests.guided_notes.sheets_fakes import import_sample
 
 
-SAMPLE = Path(__file__).resolve().parents[3] / "samples" / "guided-notes" / "single-question.xlsx"
 
 
 class ActivityManagementTests(TestCase):
@@ -80,8 +78,7 @@ class ActivityManagementTests(TestCase):
         self.assertEqual(status["teams"][0]["status"], "waiting")
 
     def test_teacher_activity_creation_imports_one_question_per_prompt_region(self):
-        uploaded = SimpleUploadedFile("source.xlsx", SAMPLE.read_bytes())
-        imported = import_workbook(uploaded, owner=self.teacher)
+        imported, _sheets = import_sample(self.teacher)
         payload = {"title": "Imported", "import_id": imported.import_id,
                    "answers": "\n".join(["key"] * imported.prompt_count)}
         self.client.force_login(self.teacher)

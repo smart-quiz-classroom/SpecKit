@@ -1,10 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Activities</title></head><body>
 <main><h1>Teacher activities</h1>
-<p><a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a> · <a href="{% url 'guided_notes:import_workbook' %}">Import Guided Notes</a></p>
+<p><a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a> · <a href="{% url 'guided_notes:import_sheet' %}">Import Guided Notes from Google Sheets</a></p>
+{% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form method="post">{% csrf_token %}<label>Title <input name="title" maxlength="160" value="{{ form_title }}" required></label>
 <label>Guided Notes import ID <input name="import_id" value="{{ form_import_id }}" required></label>
-{% if form_import %}<p>{{ form_import.original_filename }}: {{ form_import.prompt_count }} questions. Enter one reference answer per line, in this order:</p>
+{% if form_import %}<p>{{ form_import.spreadsheet_title }}: {{ form_import.prompt_count }} questions. Enter one reference answer per line, in this order:</p>
 <ol>{% for prompt in form_import.prompts %}<li>{{ prompt.section_number }}{% if prompt.sub_item %} ({{ prompt.sub_item }}){% endif %} — {{ prompt.prompt_text|truncatechars:60 }}</li>{% endfor %}</ol>
 {% else %}<p>Enter one reference answer per imported prompt region, in source order.</p>{% endif %}
 <label>Reference answers (one per line)<textarea name="answers" rows="{{ form_import.prompt_count|default:6 }}" required>{{ form_answers }}</textarea></label>
@@ -14,5 +15,6 @@
 {% if activity.state == 'started' %}{% with position=activity.question_position %}<p>Current question: {{ position.0 }} / {{ position.1 }}</p>{% endwith %}
 {% if activity.has_next_question %}<form method="post" action="{% url 'activities:next_question' activity.pk %}">{% csrf_token %}<button>Next question</button></form>{% endif %}
 <form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
-{% if activity.state == 'ended' %}<a href="{% url 'results:activity_results' activity.pk %}">Results</a> <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button>Download Guided Notes copy</button></form>{% endif %}
+{% if activity.state == 'ended' %}<a href="{% url 'results:activity_results' activity.pk %}">Results</a> <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button>Write winning answers to Google Sheet</button></form>{% endif %}
+{% if activity.sheet_url %}<a href="{{ activity.sheet_url }}" target="_blank" rel="noopener">Open Google Sheet</a>{% endif %}
 <a href="{% url 'activities:monitor' activity.pk %}">Monitor</a></section>{% endfor %}</main></body></html>

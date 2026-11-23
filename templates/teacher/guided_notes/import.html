@@ -3,16 +3,44 @@
 <head><meta charset="utf-8"><title>Import Guided Notes</title></head>
 <body>
   <main>
-    <h1>Import Guided Notes</h1>
-    <p>Upload a local .xlsx workbook exported from Google Sheets. The source is retained unchanged.</p>
+    <h1>Import Guided Notes from Google Sheets</h1>
+    <p><a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a> · <a href="{% url 'activities:teacher_activities' %}">Activities</a></p>
+    {% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-    <form method="post" enctype="multipart/form-data">
-      {% csrf_token %}
-      <label for="workbook">Guided Notes workbook (.xlsx)</label>
-      <input id="workbook" name="workbook" type="file" accept=".xlsx" required>
-      <button type="submit">Import workbook</button>
-    </form>
-    <p><a href="{% url 'accounts:teacher_dashboard' %}">Back to teacher dashboard</a></p>
+
+    {% if not google_configured %}
+      <p role="alert">Google sign-in is not configured on this server. Set GOOGLE_OAUTH_CLIENT_SECRETS_FILE as described in the README, then restart the server.</p>
+    {% elif not google_connected %}
+      <p>Connect the Google account that holds your Guided Notes. The system lists the spreadsheets in that account's Google Drive, reads the one you choose, and later writes the winning answers back into it.</p>
+      <p><a href="{% url 'guided_notes:google_connect' %}?next={{ request.path|urlencode }}">Connect Google account</a></p>
+    {% else %}
+      <form method="post" action="{% url 'guided_notes:google_disconnect' %}">{% csrf_token %}<p>Google account connected. <button type="submit">Disconnect Google account</button></p></form>
+
+      <h2>Your Google Sheets</h2>
+      <form method="get">
+        <label for="q">Search by name</label>
+        <input id="q" name="q" value="{{ search }}">
+        <button type="submit">Search</button>
+        {% if search %}<a href="{{ request.path }}">Show all</a>{% endif %}
+      </form>
+      <table>
+        <thead><tr><th>Spreadsheet</th><th>Owner</th><th>Last modified</th><th>Access</th><th></th></tr></thead>
+        <tbody>
+        {% for sheet in spreadsheets %}
+          <tr>
+            <td><a href="https://docs.google.com/spreadsheets/d/{{ sheet.id|urlencode }}/edit" target="_blank" rel="noopener">{{ sheet.name }}</a></td>
+            <td>{{ sheet.owner|default:"—" }}</td>
+            <td>{{ sheet.modified|date:"Y-m-d H:i"|default:"—" }}</td>
+            <td>{% if sheet.capabilities.canEdit %}Can edit{% else %}View only — make a copy in Google Sheets first{% endif %}</td>
+            <td>{% if sheet.capabilities.canEdit %}<form method="post">{% csrf_token %}<input type="hidden" name="spreadsheet_id" value="{{ sheet.id }}"><button type="submit">Import</button></form>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">{% if search %}No spreadsheets match “{{ search }}”.{% else %}No spreadsheets found in this Google account.{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p>Showing up to 50 spreadsheets, most recently modified first, including ones shared with you. Winning answers are written back into the spreadsheet you import, so it must be one you can edit; for a view-only template, choose File → Make a copy in Google Sheets and import your copy.</p>
+    {% endif %}
   </main>
 </body>
 </html>

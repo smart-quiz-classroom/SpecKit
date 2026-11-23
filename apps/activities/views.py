@@ -52,8 +52,16 @@ def teacher_activities(request):
             form_import = load_import(form_import_id, owner=request.user)
         except GuidedNotesError:
             form_import = None
+    activities = list(Activity.objects.filter(teacher=request.user).prefetch_related("questions"))
+    for activity in activities:
+        activity.sheet_url = None
+        if activity.guided_notes_import_id:
+            try:
+                activity.sheet_url = load_import(activity.guided_notes_import_id, owner=request.user).spreadsheet_url
+            except GuidedNotesError:
+                pass
     return render(request, "teacher/activities/list.html", {
-        "activities": Activity.objects.filter(teacher=request.user).prefetch_related("questions"),
+        "activities": activities,
         "error": error,
         "form_import_id": form_import_id,
         "form_import": form_import,

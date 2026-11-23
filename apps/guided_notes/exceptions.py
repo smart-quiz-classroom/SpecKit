@@ -35,3 +35,23 @@ class ImportNotFound(GuidedNotesError):
 
 class ImportIntegrityError(GuidedNotesError):
     pass
+
+
+class InvalidSpreadsheetUrl(GuidedNotesError):
+    pass
+
+
+class GoogleSheetsError(GuidedNotesError):
+    """Google Sheets could not be read or written."""
+
+
+class GoogleNotConnected(GoogleSheetsError):
+    pass
+
+
+class GoogleSheetsAccessDenied(GoogleSheetsError):
+    pass
+
+
+class GoogleSheetNotFound(GoogleSheetsError):
+    pass

@@ -5,14 +5,14 @@
   <main>
     <h1>Guided Notes mapping</h1>
     <dl>
-      <dt>Source workbook</dt><dd>{{ imported.original_filename }}</dd>
+      <dt>Spreadsheet</dt><dd><a href="{{ imported.spreadsheet_url }}" target="_blank" rel="noopener">{{ imported.spreadsheet_title }}</a></dd>
       <dt>Import ID</dt><dd>{{ imported.import_id }}</dd>
       <dt>Worksheet</dt><dd>{{ imported.worksheet_name }}</dd>
       <dt>Recognized layout</dt><dd>{{ imported.layout_kind }}</dd>
       <dt>Prompt regions</dt><dd>{{ imported.prompt_count }}</dd>
       <dt>Numbered sections</dt><dd>{{ imported.section_count }}</dd>
     </dl>
-    <p>The workbook is retained unchanged. Paired prompt regions remain separate source entries; their quiz grouping follows the approved product decision.</p>
+    <p>Each prompt region below becomes one quiz question. After the activity ends, each winning answer is written into its answer cell in this Google Sheet.</p>
     <table>
       <thead><tr><th>Identifier</th><th>Section</th><th>Sub-item</th><th>Prompt</th><th>Answer target</th></tr></thead>
       <tbody>
@@ -21,8 +21,8 @@
       {% endfor %}
       </tbody>
     </table>
-    <p><a href="{% url 'activities:teacher_activities' %}?import_id={{ imported.import_id|urlencode }}">Create an activity from this workbook</a></p>
-    <p><a href="{% url 'guided_notes:import_workbook' %}">Import another workbook</a> · <a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a></p>
+    <p><a href="{% url 'activities:teacher_activities' %}?import_id={{ imported.import_id|urlencode }}">Create an activity from this spreadsheet</a></p>
+    <p><a href="{% url 'guided_notes:import_sheet' %}">Import another spreadsheet</a> · <a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a></p>
   </main>
 </body>
 </html>
