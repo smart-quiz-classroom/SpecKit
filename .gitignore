@@ -14,6 +14,11 @@ venv/
 .env.*
 !.env.example
 
+# Google OAuth client secrets and tokens
+client_secret*.json
+*credentials*.json
+token*.json
+
 # Django and local data
 db.sqlite3
 media/

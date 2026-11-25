@@ -1,8 +1,9 @@
 """Serializable import records; persisted as sidecar manifests, not DB tables.
 
 The Guided Notes source concepts are not additional logical database tables.
-Each manifest keeps a source workbook and its runtime-discovered worksheet map
-together so later activity questions can refer to the correct source targets.
+Each manifest records which Google Sheets spreadsheet was imported and its
+runtime-discovered worksheet map, so export can write each winning answer
+back into the corresponding blank cell of that same spreadsheet.
 """
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -39,9 +40,8 @@ class ParsedGuidedNotes:
 class GuidedNotesImport:
     import_id: str
     owner_id: str
-    original_filename: str
-    source_path: str
-    source_sha256: str
+    spreadsheet_id: str
+    spreadsheet_title: str
     worksheet_name: str
     header_labels: dict[str, str]
     layout_kind: str
@@ -55,6 +55,10 @@ class GuidedNotesImport:
     @property
     def section_count(self) -> int:
         return len({prompt.section_number for prompt in self.prompts})
+
+    @property
+    def spreadsheet_url(self) -> str:
+        return f"https://docs.google.com/spreadsheets/d/{self.spreadsheet_id}/edit"
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)

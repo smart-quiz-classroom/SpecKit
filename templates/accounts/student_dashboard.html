@@ -1,3 +1,3 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Student team</title></head>
-<body><main><h1>Student account</h1>{% if membership %}<p>Your Team: {{ membership.team.name }}</p>{% else %}<p>You have not been assigned to a Team yet.</p>{% endif %}<a href="{% url 'activities:student_activities' %}">Class activities</a> <a href="{% url 'logout' %}">Sign out</a></main></body></html>
+<body><main><h1>Student account</h1>{% if membership %}<p>Your Team: {{ membership.team.name }}</p>{% else %}<p>You have not been assigned to a Team yet.</p>{% endif %}<a href="{% url 'activities:student_activities' %}">Class activities</a> <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form></main></body></html>

@@ -1,4 +1,4 @@
-﻿@startuml
+@startuml
 title Smart Quiz Classroom MVP - Logical Class Diagram
 hide methods
 skinparam classAttributeIconSize 0
@@ -20,11 +20,20 @@ class Question <<initial category>>
 class Answer <<initial category>> {
   one submission per Team and Question
 }
-class OperationLog <<initial category>>
+class OperationLog <<initial category>> {
+  operation
+  actor
+  activity
+  occurred_at
+  details
+}
 
 class Activity <<confirmed additional category>> {
   title
   teacher
+  state : preparing | started | ended
+  current_question
+  state_version
 }
 class Team <<confirmed additional category>> {
   name
@@ -46,6 +55,7 @@ class AnswerTarget <<source layout concept>> {
 
 Account "1" -- "0..1" AccountPermission : role record
 Activity "1" -- "0..*" Question : contains
+Activity "0..*" --> "0..1" Question : current question
 Account "1" -- "0..1" TeamMembership : Student membership
 Team "1" -- "0..*" TeamMembership : members
 Team "1" -- "0..*" Answer : submits as group
@@ -62,8 +72,9 @@ PromptEntry .. Question : import mapping
 
 note right of Question
 Teacher enters the reference answer during
-activity preparation. Answer-matching rules
-and physical storage fields remain deferred.
+activity preparation. Current matching rule:
+exact match after trimming outer whitespace
+(normalization and variants remain deferred).
 end note
 
 note right of Answer
@@ -82,14 +93,23 @@ note right of AnswerTarget
 For paired sample prompts, preserve the full-width
 sub-item marker and use its adjacent blank cell.
 For a single prompt, use the blank merged answer area.
-Export into a newly generated copy; leave the uploaded original unchanged.
+Answers are written into these cells of the original Google Sheets spreadsheet.
 These are layout concepts, not approved tables.
 end note
 
 note top of Activity
 Confirmed addition because the seven initial categories
-do not explicitly represent activity management. Lifecycle
-state and transitions remain deferred.
+do not explicitly represent activity management.
+Implemented lifecycle: preparing -> started -> ended (one way).
+While started, the owning Teacher advances current_question
+in source order; every change increments state_version,
+which clients poll to stay synchronized.
+end note
+
+note bottom of OperationLog
+Written for team/student setup, Guided Notes import and export,
+activity create/start/next question/end, and accepted or
+rejected (duplicate, question closed) answers.
 end note
 
 note top of Team

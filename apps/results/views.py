@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.permissions import is_student, is_teacher
 from apps.activities.models import Activity
+from apps.operation_log.models import OperationLog
 from apps.results.services import activity_results
 
 
@@ -23,4 +24,10 @@ def activity_results_view(request, activity_id):
     results = activity_results(activity)
     if results is None:
         raise PermissionDenied("Results are available after the activity ends.")
-    return render(request, template, {"activity": activity, "questions": results})
+    context = {"activity": activity, "questions": results}
+    if is_teacher(request.user):
+        context["operation_logs"] = (
+            OperationLog.objects.filter(activity=activity)
+            .select_related("actor").order_by("occurred_at", "pk")
+        )
+    return render(request, template, context)

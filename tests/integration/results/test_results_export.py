@@ -1,21 +1,16 @@
-from io import BytesIO
-from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from openpyxl import load_workbook
 
 from apps.accounts.models import Account, Team, TeamMembership
 from apps.activities.models import Activity, Question
-from apps.guided_notes.services import import_workbook
 from apps.operation_log.models import OperationLog
 from apps.scoring.models import Score
 from apps.submissions.models import Answer, AnswerTime
+from tests.guided_notes.sheets_fakes import import_sample
 
-
-SAMPLE = Path(__file__).resolve().parents[3] / "samples" / "guided-notes" / "single-question.xlsx"
 
 
 class ResultsExportTests(TestCase):
@@ -27,8 +22,7 @@ class ResultsExportTests(TestCase):
         self.student = Account.objects.create_student(username="results-student", password="x")
         self.team = Team.objects.create(name="Results team")
         TeamMembership.objects.create(account=self.student, team=self.team)
-        self.source = SAMPLE.read_bytes()
-        self.imported = import_workbook(SimpleUploadedFile("sample.xlsx", self.source), owner=self.teacher)
+        self.imported, self.sheets = import_sample(self.teacher)
         self.activity = Activity.objects.create(teacher=self.teacher, title="Results", state=Activity.State.ENDED,
                                                guided_notes_import_id=self.imported.import_id)
         for index, prompt in enumerate(self.imported.prompts):
@@ -54,12 +48,12 @@ class ResultsExportTests(TestCase):
         self.client.force_login(self.teacher)
         self.assertEqual(self.client.get(reverse("results:activity_results", args=[self.activity.pk])).status_code, 200)
 
-    def test_teacher_export_returns_copy_and_logs_operation(self):
+    def test_teacher_export_writes_to_google_sheet_and_logs_operation(self):
         self.client.force_login(self.teacher)
-        response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.source, SAMPLE.read_bytes())
+        with patch("apps.guided_notes.views.google_auth.client_for_request", return_value=self.sheets):
+            response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]))
+        self.assertRedirects(response, reverse("activities:teacher_activities"))
         self.assertEqual(OperationLog.objects.filter(activity=self.activity, operation="guided_notes_export").count(), 1)
-        workbook = load_workbook(BytesIO(response.content))
-        self.assertEqual(workbook["學習單"]["G5"].value, "answer-0")
-        self.assertEqual(workbook["學習單"]["G15"].value, "answer-5")
+        sheet_id = self.imported.spreadsheet_id
+        self.assertEqual(self.sheets.cell(sheet_id, "學習單", "G5"), "answer-0")
+        self.assertEqual(self.sheets.cell(sheet_id, "學習單", "G15"), "answer-5")

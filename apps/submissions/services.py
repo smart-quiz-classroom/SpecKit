@@ -5,12 +5,19 @@ from django.utils import timezone
 from apps.accounts.models import TeamMembership
 from apps.activities.models import Activity, Question
 from apps.answer_validation.services import is_correct
+from apps.operation_log.services import Operation, record
 from apps.scoring.services import recompute_question_scores
 from apps.submissions.models import Answer, AnswerTime
 
 
 class DuplicateSubmission(Exception):
     pass
+
+
+def server_receipt_time():
+    """Authoritative server receipt time, truncated to millisecond precision."""
+    now = timezone.now()
+    return now.replace(microsecond=(now.microsecond // 1000) * 1000)
 
 
 def submit_answer(*, student, activity_id, question_id, answer_text):
@@ -24,9 +31,10 @@ def submit_answer(*, student, activity_id, question_id, answer_text):
     if question is None:
         raise ValidationError("Question not found.")
     if question.activity.state != Activity.State.STARTED or question.activity.current_question_id != question.pk:
+        record(Operation.ANSWER_REJECTED, actor=student, activity=question.activity,
+               team=team.name, question_id=question.pk, reason="question_closed")
         raise ValidationError("This question is not open for submissions.")
-    receipt = timezone.now()
-    receipt = receipt.replace(microsecond=(receipt.microsecond // 1000) * 1000)
+    receipt = server_receipt_time()
     try:
         with transaction.atomic():
             answer = Answer.objects.create(
@@ -35,8 +43,13 @@ def submit_answer(*, student, activity_id, question_id, answer_text):
             )
             AnswerTime.objects.create(answer=answer, submitted_at=receipt)
             recompute_question_scores(question.pk)
+            record(Operation.ANSWER_ACCEPTED, actor=student, activity=question.activity,
+                   team=team.name, question_id=question.pk, is_correct=answer.is_correct,
+                   submitted_at=receipt.isoformat(timespec="milliseconds"))
             return answer
     except IntegrityError as exc:
+        record(Operation.ANSWER_REJECTED, actor=student, activity=question.activity,
+               team=team.name, question_id=question.pk, reason="duplicate")
         raise DuplicateSubmission("This Team already submitted an answer for this question.") from exc
     except OperationalError as exc:
         raise ValidationError("Submission could not be saved due to a database lock. Retry once.") from exc

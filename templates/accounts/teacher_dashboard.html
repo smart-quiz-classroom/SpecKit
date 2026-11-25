@@ -2,15 +2,16 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Teacher setup</title></head>
 <body>
-  <p><a href="{% url 'guided_notes:import_workbook' %}">Import Guided Notes</a></p>
   <main>
     <h1>Teacher account and team setup</h1>
     <nav>
+      <a href="{% url 'guided_notes:import_sheet' %}">Import Guided Notes (Google Sheets)</a>
+      <a href="{% url 'activities:teacher_activities' %}">Activities</a>
       <a href="{% url 'accounts:create_team' %}">Create Team</a>
       <a href="{% url 'accounts:create_student' %}">Create Student account</a>
       <a href="{% url 'accounts:assign_team' %}">Assign Student to Team</a>
-      <a href="{% url 'logout' %}">Sign out</a>
     </nav>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
     <h2>Teams</h2>
     <ul>{% for team in teams %}<li>{{ team.name }}</li>{% empty %}<li>No teams yet.</li>{% endfor %}</ul>
     <h2>Students</h2>

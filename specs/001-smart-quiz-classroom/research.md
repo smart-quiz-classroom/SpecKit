@@ -128,3 +128,65 @@ approve:
   relationship and Django auth/session support tables.
 - Account/team join flow, activity lifecycle, question advancement, end/submission
   race, local network boundary, expected group count, and synchronization target.
+
+## Addendum 2026-11-23: Direct Google Sheets access
+
+The TA clarified that Guided Notes "stored as Google Sheets" must be read and
+written online through Google Sheets, not downloaded as `.xlsx`. The earlier
+local `.xlsx` upload and generated-copy export findings above are superseded
+(decision log D-017–D-019).
+
+### Authorization
+
+**Decision**: OAuth 2.0 web server flow with PKCE (`google-auth-oauthlib`),
+scope `https://www.googleapis.com/auth/spreadsheets`. The Teacher connects
+their own Google account; credentials are kept only in the Teacher's
+server-side Django session. The OAuth client JSON is referenced by
+`GOOGLE_OAUTH_CLIENT_SECRETS_FILE` and never committed.
+
+**Alternatives considered**: A service account needs no interactive sign-in,
+but each spreadsheet must be shared with the service account's address, and
+its long-lived key file is a larger secret to manage. The team chose OAuth so
+Teachers use spreadsheets in their own account as-is.
+
+### Choosing the spreadsheet
+
+**Decision**: List the Teacher's spreadsheets with the Drive API v3
+(`files.list`, spreadsheet MIME type, not trashed, newest first, optional name
+search) using the read-only `drive.metadata.readonly` scope, so the Teacher
+picks a spreadsheet instead of pasting a link.
+
+**Rationale**: The team wanted direct integration with the Teacher's own
+online Google Sheets without copying links. The metadata scope returns only
+names, dates, and owners; it cannot read contents or modify files. Granted
+scopes are checked after sign-in, and a Teacher who connected before the scope
+was added is asked to reconnect.
+
+**Alternatives considered**: The Google Picker API needs an additional API key
+and browser-side JavaScript. The broader `drive.readonly` scope would also
+expose file contents, which is unnecessary.
+
+### Reading and writing
+
+**Decision**: Read with `spreadsheets.get` (`includeGridData`, fields limited
+to titles, hidden flags, merges, and `effectiveValue`), rebuild an in-memory
+`openpyxl` workbook, and reuse the existing structural parser unchanged. Write
+answers with `values.batchUpdate` using `valueInputOption=RAW` to the
+discovered A1 cells only.
+
+**Rationale**: The parser already locates prompts and answer cells from labels,
+merges, markers, and relative positions; reusing it keeps one tested source of
+truth for both layouts and for differing TA spreadsheets. Sending only the
+answer cells means formatting and all other cells cannot be changed.
+
+**Alternatives considered**: The `google-api-python-client` discovery client
+adds a large dependency for two endpoints; plain `requests` through
+`google.auth.transport.requests.AuthorizedSession` is sufficient. Writing a
+copy via the Drive API was rejected because the requirement says to write into
+the original Guided Notes.
+
+### Safety on export
+
+Re-read the spreadsheet before writing. If the discovered answer cells differ
+from the import (layout edited after import) or any target is no longer blank
+(for example an earlier export), write nothing and show an error.

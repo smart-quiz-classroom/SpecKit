@@ -34,6 +34,20 @@ class Activity(models.Model):
     def __str__(self):
         return self.title
 
+    def question_position(self):
+        """Return (1-based index of the current question, total questions)."""
+        total = self.questions.count()
+        if self.current_question_id is None:
+            return None, total
+        index = self.questions.filter(pk__lte=self.current_question_id).count()
+        return index, total
+
+    @property
+    def has_next_question(self):
+        if self.current_question_id is None:
+            return False
+        return self.questions.filter(pk__gt=self.current_question_id).exists()
+
 
 class Question(models.Model):
     activity = models.ForeignKey(

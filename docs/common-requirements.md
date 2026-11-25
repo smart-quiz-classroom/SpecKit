@@ -9,8 +9,8 @@ separately. Do not infer rules from an unresolved question.
 - The two user roles are Teacher and Student.
 - Teachers can import Guided Notes, create/manage quiz activities, start/end
   activities, monitor submissions/results, and export winning group answers
-  into a newly generated copy of the original Guided Notes workbook. The
-  uploaded source workbook remains unchanged.
+  into the blank answer cells of the original Guided Notes spreadsheet on
+  Google Sheets.
 - Students join activities as groups, view the current question, and submit
   answers as groups.
 - Before an activity ends, Students cannot see other groups' submissions.
@@ -62,8 +62,11 @@ The seven initial logical categories are preserved:
 
 - This is the NCU SE6005 Smart Quiz Classroom university course project.
 - The local stack is Python 3.11, Django, `uv`, and SQLite.
-- Guided Notes are imported from uploaded local `.xlsx` workbooks exported from
-  Google Sheets. Export creates a newly generated copy of the workbook.
+- Guided Notes are read from and written to the Teacher's online Google Sheets
+  through the Google Sheets API (TA clarification, 2026-11-23). The Teacher
+  authorizes access with their own Google account via OAuth 2.0. Winning
+  answers are written into the original spreadsheet. Local `.xlsx` upload is
+  not supported.
 - Guided Notes question and answer targets are detected dynamically from
   worksheet structure and markers; fixed cell coordinates are not allowed.
 

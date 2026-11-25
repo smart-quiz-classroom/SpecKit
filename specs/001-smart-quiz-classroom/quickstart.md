@@ -74,5 +74,5 @@ human UI/workbook verification.
 Correctness-ranking ties/order, grouped-question presentation/count, answer
 normalization, cross-question aggregation, account/team setup, and local-client
 network scope must be approved before their corresponding validation
-expectations can be finalized. Local `.xlsx` input and generated-copy export are
+expectations can be finalized. Google Sheets input and write-back to the original spreadsheet are
 confirmed.

@@ -19,12 +19,21 @@ from apps.guided_notes.exceptions import (
 from apps.guided_notes.models import ParsedGuidedNotes, PromptMapping
 
 
+# Header synonyms are compared after NFKC normalization, case folding, and
+# removal of spaces/punctuation. All three roles must appear in one row.
 _HEADER_LABELS = {
     "question_number": {
-        "\u984c\u865f", "\u984c\u6b21", "questionnumber", "questionno", "no", "number", "qno"
+        "\u984c\u865f", "\u984c\u6b21", "\u984c\u5e8f", "\u7de8\u865f", "\u5e8f\u865f", "\u865f\u78bc",
+        "questionnumber", "questionno", "no", "number", "qno", "id",
     },
-    "prompt": {"\u984c\u76ee", "\u554f\u984c", "question", "prompt"},
-    "answer": {"\u4f5c\u7b54", "\u7b54\u6848", "answer", "response"},
+    "prompt": {
+        "\u984c\u76ee", "\u554f\u984c", "\u984c\u5e79", "\u5167\u5bb9", "\u984c\u76ee\u5167\u5bb9", "\u984c\u76ee\u6558\u8ff0", "\u6558\u8ff0",
+        "question", "prompt", "content", "description",
+    },
+    "answer": {
+        "\u4f5c\u7b54", "\u7b54\u6848", "\u586b\u7b54", "\u56de\u7b54", "\u89e3\u7b54", "\u7b54\u6848\u6b04", "\u4f5c\u7b54\u5340", "\u4f5c\u7b54\u6b04",
+        "answer", "response", "answers",
+    },
 }
 _SUB_ITEM_PATTERN = re.compile(r"^\(\s*(\d+)\s*\)$")
 

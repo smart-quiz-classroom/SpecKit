@@ -5,6 +5,7 @@ from django.db import transaction
 
 from apps.accounts.models import Account, AccountPermission, Team, TeamMembership
 from apps.accounts.permissions import require_teacher
+from apps.operation_log.services import Operation, record
 
 
 @transaction.atomic
@@ -18,6 +19,7 @@ def create_student_account(*, actor, username, password, email="", team):
     account = Account.objects.create_student(
         username=username, email=email, password=password
     )
+    record(Operation.STUDENT_CREATED, actor=actor, student=account.username)
     assign_student_to_team(actor, account, team)
     return account
 
@@ -28,6 +30,7 @@ def create_team(*, actor, name):
     team = Team(name=name.strip())
     team.full_clean()
     team.save()
+    record(Operation.TEAM_CREATED, actor=actor, team=team.name)
     return team
 
 
@@ -44,4 +47,5 @@ def assign_student_to_team(actor, student, team):
         account=student,
         defaults={"team": team, "assigned_by": actor},
     )
+    record(Operation.TEAM_ASSIGNED, actor=actor, student=student.username, team=team.name)
     return membership

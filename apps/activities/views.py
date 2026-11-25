@@ -8,11 +8,12 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.models import TeamMembership
 from apps.accounts.permissions import is_student, is_teacher, require_teacher
 from apps.activities.models import Activity, Question
-from apps.activities.services import transition_activity
+from apps.activities.services import advance_question, transition_activity
 from apps.submissions.models import Answer
 from apps.accounts.models import Team
 from apps.guided_notes.exceptions import GuidedNotesError
 from apps.guided_notes.services import load_import
+from apps.operation_log.services import Operation, record
 
 
 @login_required
@@ -37,12 +38,35 @@ def teacher_activities(request):
                         sub_item=prompt.sub_item or "", prompt=prompt.prompt_text,
                         expected_answer=answer,
                     )
+                record(Operation.ACTIVITY_CREATED, actor=request.user, activity=activity,
+                       import_id=imported.import_id, question_count=imported.prompt_count)
             return redirect("activities:teacher_activities")
         except (GuidedNotesError, ValidationError) as exc:
-            error = str(exc)
+            error = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+    # Prefill the form (from the mapping page link or a failed submission) and
+    # list the imported prompts so each answer line matches its question.
+    form_import_id = (request.POST.get("import_id") or request.GET.get("import_id") or "").strip()
+    form_import = None
+    if form_import_id:
+        try:
+            form_import = load_import(form_import_id, owner=request.user)
+        except GuidedNotesError:
+            form_import = None
+    activities = list(Activity.objects.filter(teacher=request.user).prefetch_related("questions"))
+    for activity in activities:
+        activity.sheet_url = None
+        if activity.guided_notes_import_id:
+            try:
+                activity.sheet_url = load_import(activity.guided_notes_import_id, owner=request.user).spreadsheet_url
+            except GuidedNotesError:
+                pass
     return render(request, "teacher/activities/list.html", {
-        "activities": Activity.objects.filter(teacher=request.user).prefetch_related("questions"),
+        "activities": activities,
         "error": error,
+        "form_import_id": form_import_id,
+        "form_import": form_import,
+        "form_title": request.POST.get("title", ""),
+        "form_answers": request.POST.get("answers", ""),
     })
 
 
@@ -56,6 +80,29 @@ def set_activity_state(request, activity_id, target_state):
     except ValidationError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     return redirect("activities:teacher_activities")
+
+
+@login_required
+@require_POST
+def next_question(request, activity_id):
+    require_teacher(request.user)
+    activity = get_object_or_404(Activity, pk=activity_id, teacher=request.user)
+    try:
+        advance_question(activity.pk, actor=request.user)
+    except ValidationError as exc:
+        return JsonResponse({"error": exc.messages[0]}, status=400)
+    if request.POST.get("return_to") == "monitor":
+        return redirect("activities:monitor", activity_id=activity.pk)
+    return redirect("activities:teacher_activities")
+
+
+def _question_payload(activity, question):
+    if question is None:
+        return None
+    index, total = activity.question_position()
+    return {"id": question.pk, "number": question.number,
+            "sub_item": question.sub_item, "prompt": question.prompt,
+            "index": index, "total": total}
 
 
 def _authorized_activity(request, activity_id):
@@ -77,9 +124,7 @@ def activity_state(request, activity_id):
         "activity_id": activity.pk, "state": activity.state,
         "state_version": activity.state_version,
         "updated_at": activity.updated_at.isoformat(),
-        "current_question": ({"id": question.pk, "number": question.number,
-                              "sub_item": question.sub_item, "prompt": question.prompt}
-                             if question else None),
+        "current_question": _question_payload(activity, question),
         "own_submission": None,
     })
 
@@ -115,4 +160,11 @@ def teacher_submission_status(request, activity_id):
                       "answer": answer.text if answer else None,
                       "is_correct": answer.is_correct if answer else None,
                       "submitted_at": answer.receipt_time.submitted_at.isoformat() if answer else None})
-    return JsonResponse({"state": activity.state, "teams": teams})
+    return JsonResponse({
+        "state": activity.state,
+        "state_version": activity.state_version,
+        "current_question": _question_payload(
+            activity, question if activity.state == Activity.State.STARTED else None),
+        "has_next_question": activity.state == Activity.State.STARTED and activity.has_next_question,
+        "teams": teams,
+    })

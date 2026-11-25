@@ -1,4 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Submit answer</title></head><body><main>
-<h1>{{ activity.title }}</h1><p>{{ question.number }}{% if question.sub_item %} ({{ question.sub_item }}){% endif %}: {{ question.prompt }}</p>
-<form method="post" action="{% url 'submissions:submit_answer' activity.pk %}">{% csrf_token %}<input type="hidden" name="question_id" value="{{ question.pk }}"><label>Answer <input name="answer_text" required></label><button>Submit</button></form>
+{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Submit answer</title></head><body><main>
+<h1>{{ activity.title }}</h1><p data-state>{{ activity.state }}</p>
+{% if team %}<p>Your Team: {{ team.name }}</p>{% endif %}
+{% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
+<h2>Question {{ question_index }} / {{ question_total }}: {{ question.number }}{% if question.sub_item %} ({{ question.sub_item }}){% endif %}</h2>
+<p>{{ question.prompt }}</p>
+{% if own_answer %}<p>Your team's answer: <strong>{{ own_answer.text }}</strong> (submitted {{ own_answer.receipt_time.submitted_at|time:"H:i:s" }}). Wait for the Teacher to open the next question.</p>
+{% else %}<form method="post" action="{% url 'submissions:submit_answer' activity.pk %}">{% csrf_token %}<input type="hidden" name="question_id" value="{{ question.pk }}"><label>Answer <input name="answer_text" required autofocus></label><button>Submit</button></form>{% endif %}
+<p><a href="{% url 'activities:student_activities' %}">Class activities</a></p>
+<script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}" data-question-id="{{ question.pk }}" data-results-url="{% url 'results:activity_results' activity.pk %}"></script>
 </main></body></html>

@@ -29,6 +29,9 @@ package "Answer and Results" {
 
 component "Operation Logging" as OpLog
 component "Guided Notes Import / Export" as Notes
+component "Google Sign-in (OAuth 2.0)" as GoogleAuth
+cloud "Google Sheets API" as Sheets
+cloud "Google Drive API" as Drive
 database "MVP Data Store\n(initial categories + confirmed additions)" as Store
 
 Teacher --> TeacherUI
@@ -43,7 +46,11 @@ StudentUI --> ActivityGroup : join as group
 ActivityGroup --> StateSync : publish activity state
 StateSync --> TeacherUI : synchronized state
 StateSync --> StudentUI : synchronized state / current question
-TeacherUI --> Notes : import source / export generated copy
+TeacherUI --> GoogleAuth : connect Google account
+GoogleAuth --> Notes : session credentials
+TeacherUI --> Notes : choose spreadsheet / export winners
+Notes --> Drive : list spreadsheets\n(read-only metadata)
+Notes --> Sheets : read values + merges /\nwrite answer cells
 Notes --> ActivityGroup : question entries
 StudentUI --> Submission : submit one answer per group / question
 Submission --> Evaluation : first answer + server receipt time
@@ -52,6 +59,7 @@ Results --> TeacherUI : monitor / review results
 Results --> StudentUI : reveal after activity ends
 ActivityGroup --> OpLog : record activity operations
 Submission --> OpLog : record accepted / rejected attempt
+Notes --> OpLog : record import / export
 
 ActivityGroup --> Store
 StateSync --> Store
@@ -81,7 +89,9 @@ end note
 note bottom of Notes
 Detect the three headers, merged title/prompt/answer regions,
 numbered sections, and full-width sub-item markers.
-Preserve markers and worksheet formatting; write only blank targets in a newly generated copy. The uploaded original remains unchanged.
+Read directly from the Teacher's Google Sheets; write winning answers
+back into the original spreadsheet's blank answer cells only (RAW text).
+Re-read before writing; write nothing if the layout changed or a target is not blank.
 end note
 
 note bottom of Store

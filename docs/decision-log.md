@@ -16,13 +16,17 @@ questions. It is synchronized with the clarified feature specification.
 | D-007 | Correctness is checked separately for each question. | Confirmed |
 | D-008 | A valid answer for fastest-answer selection is a team's first non-duplicate submission received while the quiz/question is open that matches its Teacher-entered answer key. | Confirmed |
 | D-009 | The seven initial logical categories are Account, Score, AnswerTime, Question, Answer, AccountPermission, and OperationLog; Activity and Team are confirmed additions. | Confirmed logical categories |
-| D-010 | Guided Notes input is an uploaded local .xlsx workbook exported from Google Sheets; export produces a newly generated workbook copy. | Confirmed |
+| D-010 | ~~Guided Notes input is an uploaded local .xlsx workbook exported from Google Sheets; export produces a newly generated workbook copy.~~ | Superseded by D-017–D-019 (2026-11-23) |
 | D-011 | Guided Notes target detection is dynamic and must not rely on static cell coordinates. | Confirmed |
 | D-012 | The course project uses Python 3.11, Django, uv, and SQLite and runs locally. | Confirmed project direction |
 | D-013 | Keep the seven initial logical categories and add Activity, Team, and a separate TeamMembership entity; Django auth/session support tables are permitted. | Confirmed schema direction |
 | D-014 | Teachers create accounts and assign Students to teams. | Confirmed |
 | D-015 | A Student belongs to exactly one globally stable Team. | Confirmed |
 | D-016 | Store Teacher/Student role assignment in a separate AccountPermission record; retain Django auth permissions for authentication and framework administration. | Confirmed |
+| D-017 | Per the TA's clarification, the system reads and writes the Teacher's online Google Sheets directly through the Google Sheets API instead of processing downloaded .xlsx files. | Confirmed (2026-11-23) |
+| D-018 | The Teacher authorizes access with their own Google account through OAuth 2.0 (web server flow with PKCE). Credentials live only in the Teacher's server-side session; the client secret file stays outside the repository. | Confirmed (2026-11-23) |
+| D-020 | After connecting, the Teacher chooses the spreadsheet from a list of the spreadsheets in their Google Drive instead of pasting a link. This adds the read-only scope `drive.metadata.readonly` (file names and dates only). | Confirmed (2026-11-23) |
+| D-019 | Winning answers are written directly into the blank answer cells of the original imported spreadsheet (no copy). Local .xlsx upload and .xlsx export are removed; the .xlsx samples remain only as test fixtures. | Confirmed (2026-11-23) |
 
 ## Initially Agreed Database Categories
 
@@ -47,6 +51,24 @@ The initial local Teacher is bootstrapped with Django `createsuperuser`; the
 Teacher interface creates Student accounts. Teacher-to-Teacher creation remains
 unimplemented pending the open decision about creating other Teacher accounts.
 
+## Implemented Proposal Awaiting Team Confirmation
+
+**Question advancement (T070, 2026-11-23).** Implemented so that one activity
+can run more than one question. The rule below is a proposal and needs team
+confirmation:
+
+- Only the activity's owning Teacher advances questions, manually, by pressing
+  "Next question".
+- Questions run in source order (the order they were imported) and advance one
+  way; there is no going back and no automatic timer.
+- When the Teacher advances, the previous question closes immediately: later
+  submissions for it are rejected.
+- On the last question, "Next question" is unavailable; the Teacher ends the
+  activity instead.
+
+Verification: `uv run python manage.py test` ran 68 tests, all passing
+(2026-11-23). Manual browser review is still pending.
+
 ## Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
@@ -65,8 +87,9 @@ unimplemented pending the open decision about creating other Teacher accounts.
 ## Assignment Requirements (Reference)
 
 - Teacher and Student roles; Teacher activity controls, monitoring, and results.
-- Local `.xlsx` Guided Notes import and export of winning answers into a
-  generated copy that preserves the source worksheet structure.
+- Guided Notes import from, and export of winning answers into, the Teacher's
+  online Google Sheets (TA clarification, 2026-11-23), preserving the
+  worksheet structure.
 - Group answers, one submission per team per question, and no peer visibility
   before activity end.
 - Synchronized activity states and selection of the fastest valid answer.
