@@ -77,12 +77,12 @@ class FakeSheetsClient:
 
     def can_edit(self, spreadsheet_id):
         if spreadsheet_id not in self.spreadsheets:
-            raise GoogleSheetNotFound("That spreadsheet was not found in Google Sheets.")
+            raise GoogleSheetNotFound("在 Google Sheets 找不到這份試算表。")
         return spreadsheet_id not in self.view_only, self.spreadsheets[spreadsheet_id]["properties"]["title"]
 
     def get_spreadsheet(self, spreadsheet_id):
         if spreadsheet_id not in self.spreadsheets:
-            raise GoogleSheetNotFound("That spreadsheet was not found in Google Sheets.")
+            raise GoogleSheetNotFound("在 Google Sheets 找不到這份試算表。")
         return deepcopy(self.spreadsheets[spreadsheet_id])
 
     def write_values(self, spreadsheet_id, updates):

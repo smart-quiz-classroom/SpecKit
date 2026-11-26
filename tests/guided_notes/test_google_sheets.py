@@ -138,7 +138,7 @@ class SheetsClientTests(SimpleTestCase):
         self.assertTrue(query.endswith(r" and name contains 'Bob\'s \\ notes'"), query)
 
     def test_drive_listing_forbidden_explains_drive_api(self):
-        with self.assertRaisesMessage(GoogleSheetsAccessDenied, "Google Drive API is enabled"):
+        with self.assertRaisesMessage(GoogleSheetsAccessDenied, "已啟用 Google Drive API"):
             SheetsClient(_Session(_Response(403))).list_spreadsheets()
 
     def test_writes_raw_text_so_answers_are_never_formulas(self):
@@ -168,13 +168,13 @@ class SheetsClientTests(SimpleTestCase):
         self.assertIn("capabilities(canEdit)", kwargs["params"]["fields"])
 
     def test_network_failure_is_reported(self):
-        with self.assertRaisesMessage(GoogleSheetsError, "Could not reach Google Sheets"):
+        with self.assertRaisesMessage(GoogleSheetsError, "無法連線到 Google Sheets"):
             SheetsClient(_Session(error=requests.ConnectionError())).get_spreadsheet(SHEET_ID)
 
     def test_google_auth_library_errors_become_clear_messages(self):
         from google.auth.exceptions import DefaultCredentialsError, TransportError
 
-        with self.assertRaisesMessage(GoogleSheetsError, "Could not reach Google Sheets"):
+        with self.assertRaisesMessage(GoogleSheetsError, "無法連線到 Google Sheets"):
             SheetsClient(_Session(error=TransportError("dns"))).get_spreadsheet(SHEET_ID)
         with self.assertRaises(GoogleNotConnected):
             SheetsClient(_Session(error=DefaultCredentialsError("bad"))).write_values(SHEET_ID, {})
@@ -210,7 +210,7 @@ class ExportToSheetTests(TestCase):
 
     def test_second_export_refuses_to_overwrite(self):
         export_answers_to_sheet(self.imported, {"3": "0"}, client=self.client_api)
-        with self.assertRaisesMessage(UnsafeAnswerTarget, "may already have been exported"):
+        with self.assertRaisesMessage(UnsafeAnswerTarget, "可能已經寫回過了"):
             export_answers_to_sheet(self.imported, {"4": "IP"}, client=self.client_api)
         self.assertEqual(len(self.client_api.writes), 1)
 

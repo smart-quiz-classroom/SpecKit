@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 
 from apps.accounts.forms import StudentAccountForm, TeamAssignmentForm, TeamForm
 from apps.accounts.models import Account, AccountPermission, Team, TeamMembership
+from apps.activities.models import Activity
 from apps.accounts.permissions import is_student, is_teacher, require_teacher
 from apps.accounts.services import (
     assign_student_to_team,
@@ -19,7 +20,7 @@ def home(request):
         return redirect("accounts:teacher_dashboard")
     if is_student(request.user):
         return redirect("accounts:student_dashboard")
-    raise PermissionDenied("This account has no Teacher or Student role.")
+    raise PermissionDenied("這個帳號沒有教師或學生身分。")
 
 
 @login_required
@@ -33,7 +34,8 @@ def teacher_dashboard(request):
         "accounts/teacher_dashboard.html",
         {
             "students": students,
-            "teams": Team.objects.all(),
+            "teams": Team.objects.order_by("pk").prefetch_related("memberships__account"),
+            "active_count": Activity.objects.filter(teacher=request.user, state=Activity.State.STARTED).count(),
             "memberships": TeamMembership.objects.select_related("account", "team"),
         },
     )
@@ -94,7 +96,7 @@ def assign_team_view(request):
 @login_required
 def student_dashboard(request):
     if not is_student(request.user):
-        raise PermissionDenied("Student permission is required for this page.")
+        raise PermissionDenied("這個頁面只有學生可以使用。")
     membership = TeamMembership.objects.filter(account=request.user).select_related(
         "team"
     ).first()

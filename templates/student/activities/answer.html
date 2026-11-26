@@ -1,11 +1,60 @@
-{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Submit answer</title></head><body><main>
-<h1>{{ activity.title }}</h1><p data-state>{{ activity.state }}</p>
-{% if team %}<p>Your Team: {{ team.name }}</p>{% endif %}
-{% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
-<h2>Question {{ question_index }} / {{ question_total }}: {{ question.number }}{% if question.sub_item %} ({{ question.sub_item }}){% endif %}</h2>
-<p>{{ question.prompt }}</p>
-{% if own_answer %}<p>Your team's answer: <strong>{{ own_answer.text }}</strong> (submitted {{ own_answer.receipt_time.submitted_at|time:"H:i:s" }}). Wait for the Teacher to open the next question.</p>
-{% else %}<form method="post" action="{% url 'submissions:submit_answer' activity.pk %}">{% csrf_token %}<input type="hidden" name="question_id" value="{{ question.pk }}"><label>Answer <input name="answer_text" required autofocus></label><button>Submit</button></form>{% endif %}
-<p><a href="{% url 'activities:student_activities' %}">Class activities</a></p>
-<script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}" data-question-id="{{ question.pk }}" data-results-url="{% url 'results:activity_results' activity.pk %}"></script>
-</main></body></html>
+{% extends "base.html" %}
+{% load static quiz_ui %}
+{% block title %}作答・{{ activity.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ activity.title }}</h1>
+    <p class="subtitle">{% if team %}{{ team.name }} · {% endif %}<span class="badge badge-{{ activity.state }}" data-state>{{ activity.state|state_label }}</span>
+      · 已送出 <strong data-submitted-count>{{ submitted_count }}</strong> / {{ units|length }} 題</p>
+  </div>
+</div>
+
+<div class="alert alert-info" role="note">
+  所有題目同時開放，可以依任意順序作答。每一題（或每一個題組）各自送出、各自計算：
+  答對的組別中最快送出者得分。題組要整組一起送出，而且每一格都答對才算得分。每組每題只能送出一次。
+</div>
+
+<div class="sheet" data-sheet>
+{% for item in units %}
+  <section class="card unit-card{% if item.submitted %} is-submitted{% endif %}" data-unit-card="{{ item.unit.key }}">
+    <div class="unit-head">
+      <h3>第 {{ item.unit.key }} 題</h3>
+      {% if item.unit.is_group %}<span class="badge badge-plain">題組・{{ item.unit.questions|length }} 格需整組作答</span>{% endif %}
+      <span class="badge badge-correct" data-unit-done{% if not item.submitted %} hidden{% endif %}>本組已送出</span>
+    </div>
+
+    {% if item.submitted %}
+      {% for question, answer in item.rows %}
+        <div class="blank">
+          <div class="prompt">{% if question.sub_item %}<span class="sub">（{{ question.sub_item }}）</span>{% endif %}{{ question.prompt }}</div>
+          <div class="given">{{ answer.text }}</div>
+        </div>
+      {% endfor %}
+      <p class="muted small">送出時間 {{ item.submitted_at|time:"H:i:s" }}</p>
+    {% else %}
+      <form method="post" action="{% url 'submissions:submit_answer' activity.pk %}" data-unit-form>
+        {% csrf_token %}
+        <input type="hidden" name="unit" value="{{ item.unit.key }}">
+        {% for question, answer in item.rows %}
+          <div class="blank">
+            <label class="prompt" for="answer_{{ question.pk }}">{% if question.sub_item %}<span class="sub">（{{ question.sub_item }}）</span>{% endif %}{{ question.prompt|default:"（填答格）" }}</label>
+            <input type="text" id="answer_{{ question.pk }}" name="answer_{{ question.pk }}" data-question-id="{{ question.pk }}" required autocomplete="off" placeholder="輸入答案">
+          </div>
+        {% endfor %}
+        <div class="unit-actions">
+          <button class="btn btn-primary">{% if item.unit.is_group %}送出整個題組{% else %}送出這一題{% endif %}</button>
+          <span class="unit-error" data-unit-error role="alert"></span>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+<p style="margin-top:1rem;"><a href="{% url 'activities:student_activities' %}">← 回到活動列表</a></p>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/answer-sheet.js' %}" defer
+        data-url="{% url 'activities:activity_state' activity.pk %}"
+        data-results-url="{% url 'results:activity_results' activity.pk %}"></script>
+{% endblock %}

@@ -61,7 +61,7 @@ class ManualReviewFixTests(TestCase):
         self.assertContains(mapping, f"{activities_url}?import_id={imported.import_id}")
         form = self.client.get(activities_url, {"import_id": imported.import_id})
         self.assertContains(form, f'value="{imported.import_id}"')
-        self.assertContains(form, f"{imported.prompt_count} questions")
+        self.assertContains(form, f"共 {imported.prompt_count} 題")
         self.assertContains(form, "<li>", count=imported.prompt_count)
 
     def test_failed_activity_creation_keeps_entered_values_and_clean_error(self):
@@ -69,7 +69,7 @@ class ManualReviewFixTests(TestCase):
         self.client.force_login(self.teacher)
         response = self.client.post(reverse("activities:teacher_activities"), {
             "title": "Kept title", "import_id": imported.import_id, "answers": "only one"})
-        self.assertContains(response, "Enter a reference answer for every prompt.")
+        self.assertContains(response, "請為每一題輸入一行標準答案")
         self.assertNotContains(response, "[&#x27;")
         self.assertContains(response, 'value="Kept title"')
         self.assertContains(response, "only one</textarea>")
@@ -80,10 +80,10 @@ class ManualReviewFixTests(TestCase):
         url = reverse("activities:student_activities")
         answer_url = reverse("submissions:answer_page", args=[self.activity.pk])
         html = self.client.get(url).content.decode()
-        self.assertIn(f'<a data-answer-link href="{answer_url}" hidden>', html)
+        self.assertIn(f'data-answer-link href="{answer_url}" hidden', html)
         self.start()
         html = self.client.get(url).content.decode()
-        self.assertIn(f'<a data-answer-link href="{answer_url}">', html)
+        self.assertIn(f'data-answer-link href="{answer_url}" class', html)
         script = (Path(__file__).resolve().parents[2] / "static" / "js" / "activity-polling.js").read_text(encoding="utf-8")
         self.assertIn('answerLink.hidden = data.state !== "started"', script)
 
@@ -93,25 +93,25 @@ class ManualReviewFixTests(TestCase):
         submit_url = reverse("submissions:submit_answer", args=[self.activity.pk])
         page_url = reverse("submissions:answer_page", args=[self.activity.pk])
         self.client.force_login(self.student)
-        response = self.client.post(submit_url, {"question_id": self.question.pk, "answer_text": "a"}, follow=True)
+        response = self.client.post(submit_url, {"unit": "1", f"answer_{self.question.pk}": "a"}, follow=True)
         self.assertRedirects(response, page_url)
-        self.assertContains(response, "Answer submitted.")
-        self.assertContains(response, "Your team's answer: <strong>a</strong>")
-        self.assertNotContains(response, 'name="answer_text"')
+        self.assertContains(response, "答案已送出")
+        self.assertContains(response, '<div class="given">a</div>')
+        self.assertNotContains(response, f'name="answer_{self.question.pk}"')
         self.client.force_login(self.teammate)
-        response = self.client.post(submit_url, {"question_id": self.question.pk, "answer_text": "b"}, follow=True)
-        self.assertContains(response, "already submitted")
+        response = self.client.post(submit_url, {"unit": "1", f"answer_{self.question.pk}": "b"}, follow=True)
+        self.assertContains(response, "已經回答過這一題")
         self.assertEqual(Answer.objects.get(team=self.team, question=self.question).text, "a")
 
     def test_json_clients_still_receive_json(self):
         self.start()
         submit_url = reverse("submissions:submit_answer", args=[self.activity.pk])
         self.client.force_login(self.student)
-        ok = self.client.post(submit_url, {"question_id": self.question.pk, "answer_text": "a"},
+        ok = self.client.post(submit_url, {"unit": "1", f"answer_{self.question.pk}": "a"},
                               HTTP_ACCEPT="application/json")
         self.assertEqual(ok.status_code, 200)
         self.assertTrue(ok.json()["accepted"])
-        duplicate = self.client.post(submit_url, {"question_id": self.question.pk, "answer_text": "a"},
+        duplicate = self.client.post(submit_url, {"unit": "1", f"answer_{self.question.pk}": "a"},
                                      HTTP_ACCEPT="application/json")
         self.assertEqual(duplicate.status_code, 409)
 

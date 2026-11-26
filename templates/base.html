@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}課堂搶答{% endblock %} · 課堂搶答系統</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block topbar %}
+  <header class="topbar">
+    <a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true">搶</span>課堂搶答系統</a>
+    {% if user.is_authenticated %}
+      {% with path=request.path %}
+      <nav class="nav" aria-label="主要選單">
+        {% if user_role == "teacher" %}
+          {% url 'accounts:teacher_dashboard' as dash_url %}
+          {% url 'guided_notes:import_sheet' as notes_url %}
+          {% url 'activities:teacher_activities' as act_url %}
+          <a href="{{ dash_url }}" class="{% if path == dash_url or '/manage/teacher/' in path %}active{% endif %}">首頁</a>
+          <a href="{{ notes_url }}" class="{% if '/manage/guided-notes/' in path %}active{% endif %}">匯入學習單</a>
+          <a href="{{ act_url }}" class="{% if '/teacher/activities/' in path or '/results/' in path %}active{% endif %}">活動管理</a>
+        {% elif user_role == "student" %}
+          {% url 'accounts:student_dashboard' as dash_url %}
+          {% url 'activities:student_activities' as act_url %}
+          <a href="{{ dash_url }}" class="{% if path == dash_url %}active{% endif %}">首頁</a>
+          <a href="{{ act_url }}" class="{% if path == act_url or '/answer/' in path or '/results/' in path %}active{% endif %}">搶答活動</a>
+        {% endif %}
+      </nav>
+      {% endwith %}
+      <div class="user-box">
+        <span>{{ user.username }}{% if user_role == "teacher" %}（教師）{% elif user_team %} · {{ user_team.name }}{% endif %}</span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="btn btn-ghost">登出</button></form>
+      </div>
+    {% endif %}
+  </header>
+  {% endblock %}
+
+  <main class="container {% block container_class %}{% endblock %}">
+    {% block messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.level_tag|default:'info' }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+      {% endfor %}
+    {% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

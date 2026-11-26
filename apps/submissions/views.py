@@ -9,7 +9,9 @@ from apps.accounts.models import TeamMembership
 from apps.accounts.permissions import is_student
 from apps.activities.models import Activity
 from apps.submissions.models import Answer
-from apps.submissions.services import DuplicateSubmission, submit_answer
+from apps.submissions.services import DuplicateSubmission, submit_unit
+
+ANSWER_FIELD_PREFIX = "answer_"
 
 
 def _wants_json(request):
@@ -18,35 +20,48 @@ def _wants_json(request):
 
 @login_required
 def answer_page(request, activity_id):
+    """Every blank of the activity at once; each unit has its own submit button."""
     if not is_student(request.user):
-        raise PermissionDenied("Student permission is required.")
+        raise PermissionDenied("這個頁面只有學生可以使用。")
     activity = get_object_or_404(Activity, pk=activity_id)
     if activity.state == Activity.State.ENDED:
         return redirect("results:activity_results", activity_id=activity.pk)
-    if activity.state != Activity.State.STARTED or activity.current_question is None:
-        messages.info(request, "This activity has not started yet.")
+    if activity.state != Activity.State.STARTED:
+        messages.info(request, "活動還沒開始。")
         return redirect("activities:student_activities")
-    question = activity.current_question
     membership = TeamMembership.objects.filter(account=request.user).select_related("team").first()
-    own_answer = None
+    own = {}
     if membership:
-        own_answer = (Answer.objects.filter(team=membership.team, question=question)
-                      .select_related("receipt_time").first())
-    index, total = activity.question_position()
+        for answer in (Answer.objects.filter(team=membership.team, question__activity=activity)
+                       .select_related("receipt_time")):
+            own[answer.question_id] = answer
+    units = []
+    for unit in activity.answer_units():
+        submitted = [own.get(question.pk) for question in unit.questions]
+        units.append({
+            "unit": unit,
+            "rows": list(zip(unit.questions, submitted)),
+            "submitted": all(submitted),
+            "submitted_at": submitted[0].receipt_time.submitted_at if all(submitted) else None,
+        })
     return render(request, "student/activities/answer.html", {
-        "activity": activity, "question": question, "own_answer": own_answer,
+        "activity": activity, "units": units,
         "team": membership.team if membership else None,
-        "question_index": index, "question_total": total,
+        "submitted_count": sum(1 for item in units if item["submitted"]),
     })
 
 
 @login_required
 @require_POST
 def submit_answer_view(request, activity_id):
+    """Submit one answer unit: ``unit`` plus ``answer_<question id>`` per blank."""
     if not is_student(request.user):
-        raise PermissionDenied("Student permission is required.")
+        raise PermissionDenied("這個頁面只有學生可以使用。")
+    answers = {key[len(ANSWER_FIELD_PREFIX):]: value for key, value in request.POST.items()
+               if key.startswith(ANSWER_FIELD_PREFIX)}
     try:
-        answer = submit_answer(student=request.user, activity_id=activity_id, question_id=request.POST.get("question_id"), answer_text=request.POST.get("answer_text", ""))
+        created = submit_unit(student=request.user, activity_id=activity_id,
+                              unit_key=request.POST.get("unit", ""), answers=answers)
     except DuplicateSubmission as exc:
         status, error = 409, str(exc)
     except ValidationError as exc:
@@ -55,8 +70,9 @@ def submit_answer_view(request, activity_id):
         status, error = 403, str(exc)
     else:
         if _wants_json(request):
-            return JsonResponse({"accepted": True, "submitted_at": answer.receipt_time.submitted_at.isoformat()})
-        messages.success(request, "Answer submitted. Your team cannot change it for this question.")
+            return JsonResponse({"accepted": True,
+                                 "submitted_at": created[0].receipt_time.submitted_at.isoformat()})
+        messages.success(request, "答案已送出！這一題無法再修改。")
         return redirect("submissions:answer_page", activity_id=activity_id)
     if _wants_json(request):
         return JsonResponse({"error": error}, status=status)

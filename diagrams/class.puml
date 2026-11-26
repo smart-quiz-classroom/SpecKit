@@ -10,8 +10,8 @@ class AccountPermission <<initial category>> {
   Teacher / Student role
 }
 class Score <<initial category>> {
-  speed score
-  correctness score
+  rank among correct submissions
+  points (1 = unit winner, else 0)
 }
 class AnswerTime <<initial category>> {
   server-side receipt timestamp, millisecond precision
@@ -32,7 +32,7 @@ class Activity <<confirmed additional category>> {
   title
   teacher
   state : preparing | started | ended
-  current_question
+  answer_units()
   state_version
 }
 class Team <<confirmed additional category>> {
@@ -55,14 +55,13 @@ class AnswerTarget <<source layout concept>> {
 
 Account "1" -- "0..1" AccountPermission : role record
 Activity "1" -- "0..*" Question : contains
-Activity "0..*" --> "0..1" Question : current question
 Account "1" -- "0..1" TeamMembership : Student membership
 Team "1" -- "0..*" TeamMembership : members
 Team "1" -- "0..*" Answer : submits as group
 Question "1" -- "0..*" Answer : receives answers
 Question .. Answer : evaluated separately
 Answer "1" -- "0..1" AnswerTime : receipt time
-Answer "1" -- "0..1" Score : separate speed / correctness values
+Answer "1" -- "0..1" Score : rank and points
 Activity .. Team : participation through answers
 Account .. OperationLog : operation association
 Activity .. OperationLog : activity operation association
@@ -84,9 +83,9 @@ is retained and cannot be replaced.
 end note
 
 note right of Score
-Same-millisecond correct speed answers share rank and skip the next rank.
-Example ranks 1, 1, 3 receive 3, 3, 1 points.
-Speed and correctness scores remain separate.
+Only correct answers are ranked, by server receipt time.
+Rank 1 (fastest correct) scores 1 point; others score 0.
+Same-millisecond correct answers share rank 1 (ranks 1, 1, 3).
 end note
 
 note right of AnswerTarget
@@ -101,15 +100,16 @@ note top of Activity
 Confirmed addition because the seven initial categories
 do not explicitly represent activity management.
 Implemented lifecycle: preparing -> started -> ended (one way).
-While started, the owning Teacher advances current_question
-in source order; every change increments state_version,
+While started, every answer unit is open at once. An answer unit is
+one single question, or every sub-item of one numbered group question
+(submitted together). Each state change increments state_version,
 which clients poll to stay synchronized.
 end note
 
 note bottom of OperationLog
 Written for team/student setup, Guided Notes import and export,
-activity create/start/next question/end, and accepted or
-rejected (duplicate, question closed) answers.
+activity create/start/end, and accepted or rejected
+(duplicate, activity not started / ended) unit submissions.
 end note
 
 note top of Team

@@ -11,7 +11,6 @@ class Operation:
     GUIDED_NOTES_IMPORTED = "guided_notes_import"
     ACTIVITY_CREATED = "activity_created"
     ACTIVITY_STARTED = "activity_started"
-    QUESTION_ADVANCED = "question_advanced"
     ACTIVITY_ENDED = "activity_ended"
     ANSWER_ACCEPTED = "answer_accepted"
     ANSWER_REJECTED = "answer_rejected"

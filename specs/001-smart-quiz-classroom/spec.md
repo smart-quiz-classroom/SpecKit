@@ -10,7 +10,7 @@
 ### Session 2026-11-20
 
 - Q: How does the system obtain correct reference answers without teacher confirmation? → A: The Teacher enters the answer key during activity preparation; the system evaluates submissions automatically.
-- Q: How are speed and correctness scores calculated separately? → A: Apply 3, 2, and 1 rank points separately to both the speed ranking and the correctness ranking for each question.
+- Q: How are speed and correctness scores calculated separately? → A (superseded 2026-11-25, D-025): For each answer unit, only correct submissions are ordered by server receipt time; the fastest correct team (or every team tied in that same millisecond) scores 1 point and every other team scores 0. There are no separate speed and correctness scores and no 3/2/1 rank points (decision log D-025, superseding D-001/D-002).
 - Q: Do incorrect answers participate in speed ranking? → A: No. Only correct submissions participate in speed ranking; incorrect answers receive no speed rank or speed points.
 - Q: What timestamp precision defines simultaneous submissions? → A: Submissions with the same server-side receipt timestamp at millisecond precision are simultaneous.
 - Q: How should Activity and Team data be represented while preserving the initial seven table categories? → A: Preserve all seven categories and add Activity and Team categories; explicitly model team membership as a relationship or separate table as needed.
@@ -38,11 +38,11 @@ The TA clarified that "Guided Notes are stored as Google Sheets" means the syste
 
 ### User Story 1 - Run a synchronized group quiz (Priority: P1)
 
-A Teacher imports Guided Notes, creates and manages a quiz activity, and starts it. Students join as groups, see the current question, and submit one answer per group for each question. All participants receive synchronized activity states. A Teacher can end the activity and view results.
+A Teacher imports Guided Notes, creates and manages a quiz activity, and starts it. Students join as groups, see every blank of the activity at once, and submit one answer per group for each answer unit (a single question or a whole group question). All participants receive synchronized activity states. A Teacher can end the activity and view results.
 **Why this priority**: This is the central classroom activity that replaces manual buzzer play.
 **Independent Test**: Run one activity with a Teacher and at least two student groups. Verify start/current-question/end states, one submission per group per question, authoritative submission timestamps, hidden peer submissions before the end, and post-end results.
 **Acceptance Scenarios**:
-1. **Given** a Teacher has prepared an activity and entered its answer key, **When** the Teacher starts it, **Then** the activity state and current question are synchronized for all users in the activity.
+1. **Given** a Teacher has prepared an activity and entered its answer key, **When** the Teacher starts it, **Then** the activity state is synchronized for all users and every answer unit becomes available to Students at once.
 2. **Given** a question is active, **When** a group submits an answer, **Then** the system records the group's answer and its server-side receipt timestamp.
 3. **Given** a group has submitted for a question, **When** that group attempts another submission for the same question, **Then** the system does not accept a second submission.
 4. **Given** an activity has not ended, **When** a Student views the activity, **Then** that Student cannot see other groups' submissions.
@@ -65,12 +65,12 @@ A Teacher connects their Google account, chooses a Guided Notes spreadsheet from
 
 ### User Story 3 - Monitor submissions and review results (Priority: P2)
 
-A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, speed and correctness scores, and rankings after ending the activity.
+A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, the order of correct submissions, and the scoring team after ending the activity.
 **Why this priority**: Teachers need visibility during play and a clear account of the outcome after play.
 **Independent Test**: Run an activity with multiple groups and questions. Verify that the Teacher can monitor submissions while Students cannot see peer submissions, and that results are evaluated per question after the activity ends.
 **Acceptance Scenarios**:
 1. **Given** an activity is active, **When** groups submit answers, **Then** the Teacher can monitor those submissions.
-2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show separate speed and correctness rankings and score totals for each question.
+2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show, for each question, every team's correctness, the order of correct submissions, the scoring team, and each team's point total.
 3. **Given** multiple correct valid answers have the same millisecond receipt timestamp, **When** the system determines their speed ranking, **Then** they share rank 1, the next rank is skipped, and ranks 1, 1, 3 receive 3, 3, 1 points.
 
 ---
@@ -101,17 +101,17 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-002**: The system MUST allow a Teacher to import Guided Notes directly from an online Google Sheets spreadsheet in their own Google account, chosen from a list of the spreadsheets in their Google Drive (no link needs to be pasted), through the Google Sheets API, based on the supplied single-question and group-question plus single-question templates. Local `.xlsx` upload is not supported.
 - **FR-003**: The system MUST retain all populated prompt regions and keep the imported question count consistent with the source's logical question units. It MAY omit question text; importing question text is not mandatory. For the group-and-single sample, the source has six prompt regions across four numbered sections; how those units become quiz questions remains deferred.
 - **FR-004**: The system MUST allow a Teacher to create and manage quiz activities, start them, and end them.
-- **FR-005**: The system MUST allow Students to join an activity as a group and view its current question. The group creation and membership process is unresolved.
-- **FR-006**: The system MUST accept one submission per team per question. A team cannot resubmit, including after an incorrect first answer or a client retry after the server accepted that answer.
+- **FR-005**: The system MUST allow Students to take part in an activity as their Teacher-assigned team. When the Teacher starts the activity, every answer unit MUST be shown to Students at once as fillable blanks, and Students MAY answer the units in any order until the Teacher ends the activity (D-021).
+- **FR-006**: The system MUST accept one submission per team per answer unit. An answer unit is a single question, or all sub-items of one numbered group question (題組). A team cannot resubmit a unit, including after an incorrect first answer or a client retry after the server accepted it (D-022).
 - **FR-007**: For each accepted answer, the system MUST record the server-side receipt timestamp at millisecond precision. The server-side receipt time is authoritative.
-- **FR-008**: The system MUST process and evaluate each question separately.
+- **FR-008**: The system MUST process, evaluate, and rank each answer unit separately. The unit's scoring team is the fastest team among those whose submission is correct; when a faster submission is wrong, the fastest correct submission scores instead (D-023).
 - **FR-009**: The Teacher MUST enter an expected answer for each question during preparation and before the activity starts. Correctness MUST be checked automatically per question against that answer; per-answer Teacher confirmation is not required. A valid answer for fastest-answer selection is the team's first non-duplicate submission received while the quiz and question are open that matches the Teacher-entered answer key. Only valid answers participate in speed ranking. Answer normalization and accepted variants remain deferred.
-- **FR-010**: The system MUST synchronize activity states and the current question for users participating in an activity.
+- **FR-010**: The system MUST synchronize the activity state for all users in an activity, and MUST show every member of a team which answer units their team has already submitted.
 - **FR-011**: Before an activity ends, the system MUST prevent Students from viewing other groups' submissions. A Teacher MUST be able to monitor submissions during the activity.
 - **FR-012**: After an activity ends, Students MUST be able to view results. Teachers MUST be able to view results and rankings.
-- **FR-013**: For each question, the system MUST calculate and store separate speed and correctness rankings and score totals.
-- **FR-014**: For each question, the system MUST calculate and store speed and correctness points separately. Rank positions receive 3 points for first, 2 for second, and 1 for third in each ranking. For simultaneous correct speed-ranked answers, each team sharing first place receives 3 points and the next rank is skipped. Other correctness-ranking tie behavior remains unresolved.
-- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same speed rank and the next rank MUST be skipped. The confirmed example is ranks 1, 1, 3; the resulting points are 3, 3, and 1. This rule does not define ties in the correctness ranking.
+- **FR-013**: For each answer unit, the system MUST calculate and store the order of correct submissions and each team's points.
+- **FR-014**: For each answer unit, only correct submissions are ordered by server receipt time; the fastest correct team (or every team tied in that same millisecond) scores 1 point and every other team scores 0. There are no separate speed and correctness scores and no 3/2/1 rank points (decision log D-025, superseding D-001/D-002).
+- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same rank and the next rank MUST be skipped (ranks 1, 1, 3); every team sharing rank 1 scores the point.
 - **FR-016**: The system MUST check correctness separately for each question. Teacher confirmation of answer correctness is not required.
 - **FR-017**: For the supplied single-question layout, the system MUST write each winning answer into its corresponding blank merged answer area. For the group-and-single layout, it MUST write a sub-item answer into the blank cell adjacent to its existing `（1）` or `（2）`, or into the blank merged answer area for a single prompt. The system MUST write these answers directly into the original Google Sheets spreadsheet through the Google Sheets API, as plain text that is never evaluated as a formula.
 - **FR-018**: The system MUST identify question and answer areas from worksheet labels, merged-range relationships, section numbers, sub-item markers, and their relative positions; it MUST NOT rely on fixed cell coordinates.
@@ -119,7 +119,7 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-020**: The system MUST add logical `Activity` and `Team` categories to represent activity management and group participation while preserving the initial seven categories.
 - **FR-021**: The system MUST explicitly model the relationship between accounts and teams. Each Student MUST belong to exactly one globally stable Team. A separate `TeamMembership` entity MUST represent this relationship; Teachers assign Students to teams.
 - **FR-022**: The data model MUST represent the relationship between activities and their questions. This specification does not define whether a separate association table is required.
-- **FR-023**: The system MUST retain every populated prompt region in the supplied Guided Notes and preserve its displayed section number and optional sub-item marker. Whether grouped sub-items are played as separate questions or as one grouped question remains deferred.
+- **FR-023**: The system MUST retain every populated prompt region in the supplied Guided Notes and preserve its displayed section number and optional sub-item marker. Sub-items that share one displayed number form one group answer unit: they MUST be submitted together with every blank filled, share one receipt time, and count as correct only when every sub-item is correct (D-022).
 - **FR-024**: When exporting, the system MUST change only the corresponding blank answer cells of the original spreadsheet; worksheet names, Unicode text, existing values and markers, merged ranges, formatting, row heights, column widths, and spacer rows MUST remain unchanged. Before writing, the system MUST read the spreadsheet again and write nothing if its layout no longer matches the import or if any answer cell is no longer blank.
 - **FR-025**: The Teacher MUST authorize Google Sheets access with their own Google account through OAuth 2.0. OAuth credentials MUST NOT be stored in source code, documentation, or the repository, MUST NOT be sent to the browser, and MUST be discarded when the Teacher signs out or disconnects. The requested Google permissions MUST be limited to editing spreadsheets and read-only Drive file metadata; if either is not granted, the system MUST ask the Teacher to reconnect. Students never access Google Sheets.
 
@@ -154,15 +154,14 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 - **Question**: Belongs to one Activity and holds its displayed number, optional sub-item, prompt, and Teacher-entered answer key.
 - **Answer**: A Team's response to a Question, unique per Team/Question.
 - **AnswerTime**: Separate server receipt timestamp associated one-to-one with Answer.
-- **Score**: Separate speed and correctness rank/point values associated with Answer.
+- **Score**: Rank among correct submissions and points (1 for the unit winner, otherwise 0) associated with Answer.
 - **OperationLog**: Record of an operation and its actor/time; event details remain open.
 
 ### Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
 - Correctness-ranking eligibility, order, and tie behavior; cross-question score aggregation.
-- Whether paired Guided Notes sub-items are separate quiz questions or one grouped question, and therefore the one-submission unit.
-- Activity lifecycle, question advancement, submission-at-end ordering, state recovery, client network scope, and synchronization target.
+- Activity lifecycle (resolved: all units open at once, D-021), submission-at-end ordering, state recovery, client network scope, and synchronization target.
 - Whether Teachers may create other Teacher accounts. The initial local Teacher is bootstrapped with Django `createsuperuser`; creating additional Teachers through the Teacher interface is not included.
 - Activity, Question, Answer, AnswerTime, Score, and OperationLog details that depend on the decisions above.
 - Teacher monitoring/result fields and generated workbook-copy naming/retention.
@@ -173,10 +172,10 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 
 - **SC-001**: Both supplied workbooks retain all six populated prompt regions; the single-question template has six numbered entries, while the group-and-single template has six prompts across four numbered sections. Quiz-question grouping follows the team-approved interpretation.
 - **SC-002**: In every tested question, a group has at most one accepted submission; each accepted submission has one recorded server-side receipt timestamp.
-- **SC-003**: In every tested activity state transition, all participating users are shown the same activity state and current question.
+- **SC-003**: In every tested activity state transition, all participating users are shown the same activity state, and every Student sees all answer units while the activity is started.
 - **SC-004**: In every pre-end visibility scenario, no Student can view another group's submission, while the Teacher can monitor submissions.
 - **SC-005**: For each question, correctness is evaluated against the Teacher-entered answer key, and only correct submissions participate in speed ranking.
-- **SC-006**: For each question, speed and correctness rankings award 3/2/1 points independently; separate score totals are reproducible from recorded submissions. The confirmed simultaneous-correct speed tie awards 3, 3, and 1 points for ranks 1, 1, 3. Other correctness-ranking ties and cross-question aggregation remain deferred.
+- **SC-006**: For each answer unit exactly the fastest correct team(s) score 1 point; a faster wrong answer never scores; per-team totals are reproducible from recorded submissions.
 - **SC-007**: Exported winning answers occupy the adjacent blank cell for each marked grouped sub-item or the blank merged answer area for each single prompt. No other cell of the spreadsheet changes; worksheet name, text, markers, merges, formatting, row/column dimensions, and spacer rows are preserved.
 - **SC-008**: A Teacher can complete the MVP flow of importing notes, preparing and running an activity, monitoring submissions, ending the activity, reviewing results, and exporting winning answers without using a manual buzzer.
 

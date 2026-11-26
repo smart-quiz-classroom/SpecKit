@@ -10,7 +10,6 @@ urlpatterns = [
          {"target_state": "started"}, name="start_activity"),
     path("teacher/activities/<int:activity_id>/end/", views.set_activity_state,
          {"target_state": "ended"}, name="end_activity"),
-    path("teacher/activities/<int:activity_id>/next/", views.next_question, name="next_question"),
     path("teacher/activities/<int:activity_id>/monitor/",views.teacher_monitor, name="monitor"),
     path("teacher/activities/<int:activity_id>/submissions/", views.teacher_submission_status, name="submission_status"),
     path("activities/", views.student_activities, name="student_activities"),

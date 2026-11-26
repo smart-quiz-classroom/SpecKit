@@ -18,7 +18,7 @@ features remain subject to their listed decisions.
 | `Question` | Activity question, section number, optional sub-item marker, optional prompt text, and Teacher-entered expected answer. | Grouped prompt mapping and answer normalization are deferred. A separate Activity-to-Question link is needed only if questions are reused across activities. |
 | `Answer` | One group's submitted answer to a question. | Enforce one accepted row per team/question (or per activity/team/question if Question is reusable). |
 | `AnswerTime` | Server-side receipt time associated one-to-one with the accepted answer. | Record at millisecond precision; never accept a client-supplied timestamp. Whether this remains a separate physical table or a field needs approval. |
-| `Score` | Per-question speed and correctness rank/point records, kept separate. | Each ranking uses 3/2/1 rank points. For same-millisecond correct speed ties, ranks 1, 1, 3 receive 3, 3, 1 points. Correctness-rank ordering/ties and cross-question aggregation remain deferred. |
+| `Score` | Per-answer `rank` (order among correct submissions of the unit, null when wrong) and `points`. | Only rank 1 earns 1 point; same-millisecond correct ties share rank 1 (ranks 1, 1, 3). Speed/correctness split and 3/2/1 points were removed by D-025 (migration `apps/scoring/migrations/0002_single_winner_score.py`). |
 | `OperationLog` | Actor, activity, operation type, and event time for auditable operations. | Required events, payload fields, and retention are not yet specified. |
 
 ## Guided Notes Source Concepts (Not Table Decisions)

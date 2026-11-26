@@ -45,70 +45,52 @@ Notes --> TeacherUI : Numbered sections, prompt entries, blank answer targets
 Teacher -> TeacherUI : Enter reference answers during preparation
 TeacherUI -> Eval : Associate reference answers with questions
 Teacher -> TeacherUI : Create and start activity
-TeacherUI -> Sync : Start activity (current question = first question)
+TeacherUI -> Sync : Start activity (all answer units open at once)
 Sync -> OpLog : Record activity started
-Sync --> TeacherUI : Active state and current question
-Sync --> StudentUI : Synchronized active state and current question
+Sync --> TeacherUI : Active state
+Sync --> StudentUI : Synchronized active state; answer sheet shows every blank
 
-loop Each question, in source order
-GroupA -> StudentUI : Submit answer for current question Q
+loop Any answer unit U, in any order, until the Teacher ends the activity
+GroupA -> StudentUI : Submit unit U (one blank, or every sub-item of a group)
 StudentUI -> Permissions : authorize Student and resolve team
 Permissions --> StudentUI : authorized team
-StudentUI -> Submit : Team, Q, answer
-Submit -> Submit : Check question open and prior submission
-alt First submission while open
-  Submit -> Submit : Record server-side receipt time
-  Submit --> StudentUI : Submission accepted
+StudentUI -> Submit : Team, U, answers
+Submit -> Submit : Check activity started, unit complete, no prior submission
+alt First complete submission while started
+  Submit -> Submit : Record one server-side receipt time for all answers of U
+  Submit -> Eval : Re-rank U (only fully correct submissions, fastest first)
+  Submit --> StudentUI : Submission accepted; unit locked for the whole team
   Submit -> OpLog : Record accepted submission
-else Duplicate or question closed
+else Duplicate, incomplete group, or activity not started / ended
   Submit --> StudentUI : Reject; retain first answer
-  Submit -> OpLog : Record rejection (duplicate / question closed)
+  Submit -> OpLog : Record rejection
 end
-GroupB -> StudentUI : Submit answer for question Q
-StudentUI -> Permissions : authorize Student and resolve team
-Permissions --> StudentUI : authorized team
-StudentUI -> Submit : Team, Q, answer
-Submit -> Submit : Check question open and prior submission
-alt First submission while open
-  Submit -> Submit : Record server-side receipt time
-  Submit --> StudentUI : Submission accepted
-  Submit -> OpLog : Record accepted submission
-else Duplicate or question closed
-  Submit --> StudentUI : Reject; retain first answer
-  Submit -> OpLog : Record rejection (duplicate / question closed)
 end
 
 note over StudentUI
 Before activity end, Students cannot view
-other groups' submissions.
+other groups' submissions; they only see
+their own team's submitted units.
 end note
 
 Teacher -> TeacherUI : Monitor submissions
 TeacherUI -> Submit : Request monitoring view
-Submit --> TeacherUI : Submissions and receipt times
+Submit --> TeacherUI : Per unit: every team's answers, correctness, receipt time, and the current scorer
 
-opt Another question remains
-  Teacher -> TeacherUI : Next question
-  TeacherUI -> Sync : Advance current question; increment state version
-  Sync -> OpLog : Record question advanced
-  Sync --> StudentUI : Answer page follows the new question;\nlate answers to Q are rejected
-end
-end
-
-Submit -> Eval : Per-question evaluation (run as each answer is accepted)
+Submit -> Eval : Per-unit evaluation (run as each unit submission is accepted)
 note over Eval
-Compare each submission with the Teacher-entered reference answer.
+Compare each answer with the Teacher-entered reference answer.
+A group unit is correct only when every sub-item is correct.
 Only correct submissions participate in speed ranking.
 No per-answer teacher confirmation is required.
 Answer-matching rules remain deferred.
 end note
-Eval -> Results : Per-question evaluation and selected answer
+Eval -> Results : Per-unit evaluation and scoring team (fastest correct)
 note over Results
-For each question, rank speed and correctness separately
-and apply 3 / 2 / 1 rank points to each ranking.
-Same-millisecond correct speed submissions share rank and skip the next rank.
-Example ranks 1, 1, 3 receive 3, 3, 1 points.
-Correctness-ranking ties and cross-question aggregation remain deferred.
+For each answer unit, only correct submissions are ranked by receipt time.
+The fastest correct team scores 1 point; every other team scores 0.
+Same-millisecond correct submissions share rank 1 and all score.
+A team's total is the number of units it won.
 end note
 
 Teacher -> TeacherUI : End activity

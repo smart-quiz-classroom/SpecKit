@@ -1,25 +1,76 @@
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Teacher setup</title></head>
-<body>
-  <main>
-    <h1>Teacher account and team setup</h1>
-    <nav>
-      <a href="{% url 'guided_notes:import_sheet' %}">Import Guided Notes (Google Sheets)</a>
-      <a href="{% url 'activities:teacher_activities' %}">Activities</a>
-      <a href="{% url 'accounts:create_team' %}">Create Team</a>
-      <a href="{% url 'accounts:create_student' %}">Create Student account</a>
-      <a href="{% url 'accounts:assign_team' %}">Assign Student to Team</a>
-    </nav>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
-    <h2>Teams</h2>
-    <ul>{% for team in teams %}<li>{{ team.name }}</li>{% empty %}<li>No teams yet.</li>{% endfor %}</ul>
-    <h2>Students</h2>
-    <ul>
-      {% for student in students %}
-        <li>{{ student.username }} — {% if student.team_membership %}{{ student.team_membership.team.name }}{% else %}Unassigned{% endif %}</li>
-      {% empty %}<li>No students yet.</li>{% endfor %}
-    </ul>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load quiz_ui %}
+{% block title %}教師首頁{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>教師首頁</h1>
+    <p class="subtitle">建立組別與學生、匯入學習單，再開始一場搶答活動。</p>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:1.25rem;">
+  <div class="card stat"><span class="value">{{ teams|length }}</span><span class="label">組別</span></div>
+  <div class="card stat"><span class="value">{{ students|length }}</span><span class="label">學生</span></div>
+  <div class="card stat"><span class="value">{{ active_count }}</span><span class="label">進行中的活動</span></div>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:1.75rem;">
+  <a class="card card-link" href="{% url 'guided_notes:import_sheet' %}">
+    <span class="card-icon" aria-hidden="true">📄</span>
+    <h3>匯入學習單</h3>
+    <p class="muted small">從 Google 雲端硬碟選擇學習單</p>
+  </a>
+  <a class="card card-link" href="{% url 'activities:teacher_activities' %}">
+    <span class="card-icon" aria-hidden="true">🏁</span>
+    <h3>活動管理</h3>
+    <p class="muted small">建立、開始、換題、結束與寫回</p>
+  </a>
+  <a class="card card-link" href="{% url 'accounts:create_team' %}">
+    <span class="card-icon" aria-hidden="true">👥</span>
+    <h3>建立組別</h3>
+    <p class="muted small">新增一個作答組別</p>
+  </a>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2>組別</h2>
+      <a class="btn" href="{% url 'accounts:create_team' %}">＋ 建立組別</a>
+    </div>
+    {% if teams %}
+      <ul class="list">
+        {% for team in teams %}
+          <li><strong>{{ team.name }}</strong>
+            <span class="chips">{% for m in team.memberships.all %}<span class="chip">{{ m.account.username }}</span>{% empty %}<span class="muted small">尚無成員</span>{% endfor %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty"><div class="icon">👥</div>還沒有組別，先建立一個吧。</div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>學生</h2>
+      <div class="row">
+        <a class="btn" href="{% url 'accounts:assign_team' %}">分配組別</a>
+        <a class="btn btn-primary" href="{% url 'accounts:create_student' %}">＋ 建立學生</a>
+      </div>
+    </div>
+    {% if students %}
+      <ul class="list">
+        {% for student in students %}
+          <li><span>{{ student.username }}</span>
+            {% if student.team_membership %}<span class="badge badge-plain">{{ student.team_membership.team.name }}</span>{% else %}<span class="badge badge-preparing">未分組</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty"><div class="icon">🎓</div>還沒有學生帳號。</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

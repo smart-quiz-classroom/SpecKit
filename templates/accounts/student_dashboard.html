@@ -1,3 +1,16 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Student team</title></head>
-<body><main><h1>Student account</h1>{% if membership %}<p>Your Team: {{ membership.team.name }}</p>{% else %}<p>You have not been assigned to a Team yet.</p>{% endif %}<a href="{% url 'activities:student_activities' %}">Class activities</a> <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form></main></body></html>
+{% extends "base.html" %}
+{% block title %}學生首頁{% endblock %}
+{% block container_class %}narrow{% endblock %}
+{% block content %}
+<div class="card" style="text-align:center;padding:2rem 1.5rem;">
+  <p class="muted">歡迎，{{ user.username }}</p>
+  {% if membership %}
+    <h1 style="margin-bottom:.25rem;">{{ membership.team.name }}</h1>
+    <p class="muted">你的組別</p>
+    <a class="btn btn-primary btn-lg" href="{% url 'activities:student_activities' %}">進入搶答活動</a>
+  {% else %}
+    <h1>尚未分組</h1>
+    <p class="muted">教師把你分配到組別後，就可以參加搶答。</p>
+  {% endif %}
+</div>
+{% endblock %}

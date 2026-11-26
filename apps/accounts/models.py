@@ -112,22 +112,22 @@ class TeamMembership(models.Model):
                 role = self.account.account_permission.role
             except AccountPermission.DoesNotExist as exc:
                 raise ValidationError(
-                    {"account": "The account must have an assigned role."}
+                    {"account": "帳號必須設定角色。"}
                 ) from exc
             if role != AccountPermission.Role.STUDENT:
                 raise ValidationError(
-                    {"account": "Only Student accounts can belong to a Team."}
+                    {"account": "只有學生帳號可以加入組別。"}
                 )
         if self.assigned_by_id:
             try:
                 role = self.assigned_by.account_permission.role
             except AccountPermission.DoesNotExist as exc:
                 raise ValidationError(
-                    {"assigned_by": "The assigning account must have a role."}
+                    {"assigned_by": "分組的帳號必須設定角色。"}
                 ) from exc
             if role != AccountPermission.Role.TEACHER:
                 raise ValidationError(
-                    {"assigned_by": "Only a Teacher can assign a Team membership."}
+                    {"assigned_by": "只有教師可以分配組別。"}
                 )
 
     def __str__(self):

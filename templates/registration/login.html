@@ -1,14 +1,18 @@
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Smart Quiz Classroom sign in</title></head>
-<body>
-  <main>
-    <h1>Smart Quiz Classroom</h1>
+{% extends "base.html" %}
+{% block title %}登入{% endblock %}
+{% block topbar %}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">搶</span>課堂搶答系統</div>
+    <h1 class="sr-title" style="font-size:1.15rem;text-align:center;margin-bottom:1rem;">登入</h1>
     <form method="post">
       {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit">Sign in</button>
+      {% include "includes/form_fields.html" %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-primary btn-block btn-lg">登入</button>
     </form>
-  </main>
-</body>
-</html>
+    <p class="muted small" style="text-align:center;margin-top:1rem;">學生帳號由教師建立，忘記密碼請聯絡教師。</p>
+  </div>
+</div>
+{% endblock %}

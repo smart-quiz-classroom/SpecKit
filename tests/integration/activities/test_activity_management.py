@@ -31,10 +31,10 @@ class ActivityManagementTests(TestCase):
 
     def test_start_requires_question_and_lifecycle_is_one_way(self):
         empty = Activity.objects.create(teacher=self.teacher, title="Empty")
-        with self.assertRaisesMessage(Exception, "Add at least one question"):
+        with self.assertRaisesMessage(Exception, "活動至少要有一題"):
             transition_activity(empty.pk, actor=self.teacher, target_state=Activity.State.STARTED)
         started = transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.STARTED)
-        self.assertEqual(started.current_question_id, self.question.pk)
+        self.assertIsNotNone(started.started_at)
         ended = transition_activity(started.pk, actor=self.teacher, target_state=Activity.State.ENDED)
         self.assertIsNotNone(ended.ended_at)
         with self.assertRaises(Exception):
@@ -53,7 +53,7 @@ class ActivityManagementTests(TestCase):
         response = self.client.get(reverse("activities:activity_state", args=[self.activity.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["state"], "started")
-        self.assertEqual(response.json()["current_question"]["prompt"], "Question")
+        self.assertEqual(response.json()["unit_count"], 1)
         self.assertEqual(response.json()["state_version"], teacher_response.json()["state_version"])
         self.assertEqual(response.json()["state"], teacher_response.json()["state"])
         self.assertNotIn("answers", response.json())
@@ -75,7 +75,7 @@ class ActivityManagementTests(TestCase):
         self.assertNotIn("answer_key", answer)
         self.client.force_login(self.teacher)
         status = self.client.get(reverse("activities:submission_status", args=[self.activity.pk])).json()
-        self.assertEqual(status["teams"][0]["status"], "waiting")
+        self.assertEqual(status["units"][0]["teams"][0]["status"], "waiting")
 
     def test_teacher_activity_creation_imports_one_question_per_prompt_region(self):
         imported, _sheets = import_sample(self.teacher)
