@@ -49,7 +49,7 @@
         }
         const cell = el("td", team.is_correct ? "cell-correct" : "cell-wrong");
         cell.append(el("span", "cell-answer", team.answers.join(" ／ ")));
-        const rank = team.speed_rank ? ` · 第 ${team.speed_rank} 名` : "";
+        const rank = team.rank ? ` · 第 ${team.rank} 名 +${team.points} 分` : "";
         cell.append(el("span", "cell-meta", `${team.is_correct ? "✓ 答對" : "✗ 答錯"}${rank} · ${formatTime(team.submitted_at)}`));
         row.append(cell);
       });

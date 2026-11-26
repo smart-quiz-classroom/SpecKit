@@ -18,7 +18,7 @@ features remain subject to their listed decisions.
 | `Question` | Activity question, section number, optional sub-item marker, optional prompt text, and Teacher-entered expected answer. | Grouped prompt mapping and answer normalization are deferred. A separate Activity-to-Question link is needed only if questions are reused across activities. |
 | `Answer` | One group's submitted answer to a question. | Enforce one accepted row per team/question (or per activity/team/question if Question is reusable). |
 | `AnswerTime` | Server-side receipt time associated one-to-one with the accepted answer. | Record at millisecond precision; never accept a client-supplied timestamp. Whether this remains a separate physical table or a field needs approval. |
-| `Score` | Per-question speed and correctness rank/point records, kept separate. | Each ranking uses 3/2/1 rank points. For same-millisecond correct speed ties, ranks 1, 1, 3 receive 3, 3, 1 points. Correctness-rank ordering/ties and cross-question aggregation remain deferred. |
+| `Score` | Per-answer `rank` (order among correct submissions of the unit, null when wrong) and combined `points`. | Ranks 1 / 2 / 3 earn 3 / 2 / 1 points, others 0; same-millisecond ties share a rank and skip the next (1, 1, 3 → 3, 3, 1; 1, 2, 3, 3 → 3, 2, 1, 1). Separate correctness score removed by D-028 (migration `apps/scoring/migrations/0004_combined_score.py`). |
 | `OperationLog` | Actor, activity, operation type, and event time for auditable operations. | Required events, payload fields, and retention are not yet specified. |
 
 ## Guided Notes Source Concepts (Not Table Decisions)
@@ -45,7 +45,7 @@ Teacher Account -- owns -- Activity
 Activity -- contains/uses -- Question
 Team -- submits -- Answer -- for -- Question
 Answer -- has one receipt time -- AnswerTime
-Team + Question -- receives separate speed/correctness -- Score
+Team + Question -- receives rank and combined points -- Score
 Account + Activity -- generates -- OperationLog
 ```
 
@@ -70,8 +70,8 @@ open.
   replacing the first answer.
 - Evaluate correctness separately for each question against the expected answer
   entered during preparation. Matching/normalization rules remain deferred.
-- Incorrect answers are retained and evaluated, but receive no speed rank or
-  speed points.
+- Incorrect answers are retained and evaluated, but receive no rank and no
+  points.
 - A Student's data scope excludes other teams' submissions until activity end.
 - Export writes only mapped blank answer targets; existing markers and source
   worksheet formatting remain unchanged.

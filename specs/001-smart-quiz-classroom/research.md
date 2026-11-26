@@ -190,3 +190,23 @@ the original Guided Notes.
 Re-read the spreadsheet before writing. If the discovered answer cells differ
 from the import (layout edited after import) or any target is no longer blank
 (for example an earlier export), write nothing and show an error.
+
+## Addendum 2026-11-26: Link import with a service account (D-027)
+
+The Teacher now pastes the spreadsheet link instead of signing in with Google
+and choosing from a Drive list. Writing through the Sheets API always needs
+Google credentials (an API key can only read public data), so the server uses
+a service account. A spreadsheet whose general access is "Anyone with the link:
+Editor" can be read and written by the service account without sharing it
+explicitly; a Teacher who prefers not to publish the link may share the sheet
+with the service account's address instead. Before importing, Drive
+`files.get` with the read-only metadata scope checks `capabilities.canEdit`,
+so a view-only link is refused before an activity is played. OAuth sign-in,
+session credentials, the PKCE flow, and `google-auth-oauthlib` are removed. The
+key file path comes from `GOOGLE_SERVICE_ACCOUNT_FILE` and the file stays
+outside the repository.
+
+Export now writes, for each answer unit, the answers of the team that
+submitted first regardless of correctness (D-029), while scoring awards one
+combined 3 / 2 / 1 score to correct teams only (D-028).
+

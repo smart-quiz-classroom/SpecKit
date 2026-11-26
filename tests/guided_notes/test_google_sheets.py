@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.accounts.models import Account
 from apps.guided_notes.exceptions import (
-    GoogleNotConnected,
+    GoogleNotConfigured,
     GoogleSheetNotFound,
     GoogleSheetsAccessDenied,
     GoogleSheetsError,
@@ -119,28 +119,6 @@ class SheetsClientTests(SimpleTestCase):
         self.assertIn("merges", kwargs["params"]["fields"])
         self.assertIn("effectiveValue", kwargs["params"]["fields"])
 
-    def test_lists_spreadsheets_from_drive_newest_first(self):
-        session = _Session(_Response(200, {"files": [{"id": SHEET_ID, "name": "Week 12"}]}))
-        files = SheetsClient(session).list_spreadsheets()
-        self.assertEqual(files, [{"id": SHEET_ID, "name": "Week 12"}])
-        method, url, kwargs = session.calls[0]
-        self.assertEqual((method, url), ("get", "https://www.googleapis.com/drive/v3/files"))
-        self.assertEqual(kwargs["params"]["q"],
-                         "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false")
-        self.assertEqual(kwargs["params"]["orderBy"], "modifiedTime desc")
-        self.assertNotIn("webContentLink", kwargs["params"]["fields"])
-
-    def test_search_terms_are_escaped_in_the_drive_query(self):
-        session = _Session(_Response(200, {}))
-        SheetsClient(session).list_spreadsheets(r"Bob's \ notes")  # one quote, one backslash
-        query = session.calls[0][2]["params"]["q"]
-        # Drive query syntax: each ' and \ inside a string literal is preceded by a backslash.
-        self.assertTrue(query.endswith(r" and name contains 'Bob\'s \\ notes'"), query)
-
-    def test_drive_listing_forbidden_explains_drive_api(self):
-        with self.assertRaisesMessage(GoogleSheetsAccessDenied, "已啟用 Google Drive API"):
-            SheetsClient(_Session(_Response(403))).list_spreadsheets()
-
     def test_writes_raw_text_so_answers_are_never_formulas(self):
         session = _Session(_Response(200, {}))
         SheetsClient(session).write_values(SHEET_ID, {"'學習單'!G5": "=1+1"})
@@ -150,10 +128,14 @@ class SheetsClientTests(SimpleTestCase):
                                           "data": [{"range": "'學習單'!G5", "values": [["=1+1"]]}]})
 
     def test_http_errors_become_clear_messages(self):
-        for status, error in [(401, GoogleNotConnected), (403, GoogleSheetsAccessDenied),
+        for status, error in [(401, GoogleNotConfigured), (403, GoogleSheetsAccessDenied),
                               (404, GoogleSheetNotFound), (500, GoogleSheetsError)]:
             with self.subTest(status=status), self.assertRaises(error):
                 SheetsClient(_Session(_Response(status))).get_spreadsheet(SHEET_ID)
+
+    def test_forbidden_explains_link_sharing(self):
+        with self.assertRaisesMessage(GoogleSheetsAccessDenied, "知道連結的任何人"):
+            SheetsClient(_Session(_Response(403))).get_spreadsheet(SHEET_ID)
 
     def test_forbidden_write_includes_googles_reason(self):
         response = _Response(403, {"error": {"message": "The caller does not have permission"}})
@@ -176,7 +158,7 @@ class SheetsClientTests(SimpleTestCase):
 
         with self.assertRaisesMessage(GoogleSheetsError, "無法連線到 Google Sheets"):
             SheetsClient(_Session(error=TransportError("dns"))).get_spreadsheet(SHEET_ID)
-        with self.assertRaises(GoogleNotConnected):
+        with self.assertRaises(GoogleNotConfigured):
             SheetsClient(_Session(error=DefaultCredentialsError("bad"))).write_values(SHEET_ID, {})
 
 

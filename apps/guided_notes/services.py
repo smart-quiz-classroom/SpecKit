@@ -1,4 +1,4 @@
-"""Import Guided Notes from Google Sheets and write winning answers back."""
+"""Import Guided Notes from a Google Sheets link and write the fastest answers back."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -39,8 +39,8 @@ def import_google_sheet(sheet_link: str, *, owner, client, storage=None) -> Guid
     editable, name = client.can_edit(spreadsheet_id)
     if not editable:
         raise GoogleSheetsAccessDenied(
-            f"你只能檢視「{name or spreadsheet_id}」，之後無法把答案寫回去。"
-            "請在 Google Sheets 選「檔案 → 建立副本」，再匯入副本。"
+            f"「{name or spreadsheet_id}」目前只能檢視，活動結束後無法把答案寫回去。"
+            "請在 Google Sheets 按右上角「共用」，把「一般存取權」設成「知道連結的任何人」並選「編輯者」，再匯入一次。"
         )
     spreadsheet, parsed = read_spreadsheet(client, spreadsheet_id)
     import_id = uuid4().hex

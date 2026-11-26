@@ -7,8 +7,8 @@ questions. It is synchronized with the clarified feature specification.
 
 | ID | Decision | Status |
 | --- | --- | --- |
-| D-001 | Speed and correctness scores are calculated and stored separately. | Confirmed (D-025 reverted by D-026) |
-| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Confirmed (D-025 reverted by D-026) |
+| D-001 | Speed and correctness scores are calculated and stored separately. | Superseded by D-028 (2026-11-26) |
+| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Superseded by D-028 (2026-11-26) |
 | D-003 | Each team submits once per question; resubmission is not allowed. | Confirmed |
 | D-004 | Correct answers received in the same server millisecond share speed rank; the next rank is skipped. | Confirmed |
 | D-005 | The tie example is ranks 1, 1, 3; the rank-point mapping gives 3, 3, and 1 points. | Confirmed |
@@ -24,15 +24,18 @@ questions. It is synchronized with the clarified feature specification.
 | D-015 | A Student belongs to exactly one globally stable Team. | Confirmed |
 | D-016 | Store Teacher/Student role assignment in a separate AccountPermission record; retain Django auth permissions for authentication and framework administration. | Confirmed |
 | D-017 | Per the TA's clarification, the system reads and writes the Teacher's online Google Sheets directly through the Google Sheets API instead of processing downloaded .xlsx files. | Confirmed (2026-11-23) |
-| D-018 | The Teacher authorizes access with their own Google account through OAuth 2.0 (web server flow with PKCE). Credentials live only in the Teacher's server-side session; the client secret file stays outside the repository. | Confirmed (2026-11-23) |
-| D-020 | After connecting, the Teacher chooses the spreadsheet from a list of the spreadsheets in their Google Drive instead of pasting a link. This adds the read-only scope `drive.metadata.readonly` (file names and dates only). | Confirmed (2026-11-23) |
+| D-018 | The Teacher authorizes access with their own Google account through OAuth 2.0 (web server flow with PKCE). Credentials live only in the Teacher's server-side session; the client secret file stays outside the repository. | Superseded by D-027 (2026-11-26) |
+| D-020 | After connecting, the Teacher chooses the spreadsheet from a list of the spreadsheets in their Google Drive instead of pasting a link. This adds the read-only scope `drive.metadata.readonly` (file names and dates only). | Superseded by D-027 (2026-11-26) |
 | D-021 | When the Teacher starts an activity, every blank opens at once; Students answer any blank in any order until the Teacher ends the activity. Teacher-driven "next question" (T070) is removed. | Confirmed (2026-11-24) |
 | D-022 | The submission unit is an answer unit: a single question, or all sub-items of one numbered group question (題組). A group must be submitted whole with every blank filled; it is correct only when every sub-item is correct. One submission per team per unit. | Confirmed (2026-11-24) |
 | D-023 | Each answer unit is ranked separately: only correct submissions are ranked by server receipt time, so if the fastest team is wrong the fastest correct team scores. The scorer shown live to the Teacher and after the activity ends is the fastest correct team. | Confirmed (2026-11-24) |
 | D-024 | Local settings may be kept in an untracked `.env` file in the project root, loaded by `smart_quiz/env.py` (no extra dependency). Real environment variables take precedence; `.env` stays git-ignored and the OAuth client JSON stays outside the repository. | Confirmed (2026-11-25) |
 | D-025 | One score only: in each answer unit the fastest correct team (or teams tied in the same millisecond) scores 1 point and all other teams 0. Separate speed/correctness scores and 3/2/1 rank points are dropped. A team's activity total is the number of units it won. | Reverted by D-026 (2026-11-26) |
-| D-026 | Revert D-025: speed and correctness are scored separately again with 3/2/1 rank points per ranking (D-001, D-002). Only correct submissions take part in the speed ranking, so the fastest correct team still wins each unit; all answer units stay open at once and group questions are unchanged. Migration `apps/scoring/migrations/0003_restore_speed_and_correctness.py`. | Confirmed (2026-11-26) |
-| D-019 | Winning answers are written directly into the blank answer cells of the original imported spreadsheet (no copy). Local .xlsx upload and .xlsx export are removed; the .xlsx samples remain only as test fixtures. | Confirmed (2026-11-23) |
+| D-026 | Revert D-025: speed and correctness are scored separately again with 3/2/1 rank points per ranking (D-001, D-002). Only correct submissions take part in the speed ranking, so the fastest correct team still wins each unit; all answer units stay open at once and group questions are unchanged. Migration `apps/scoring/migrations/0003_restore_speed_and_correctness.py`. | Superseded by D-028 (2026-11-26) |
+| D-027 | Teachers import by pasting a Google Sheets link and never sign in to Google. The spreadsheet's general access is "Anyone with the link: Editor" (or it is shared with the service account). The server reads and writes it with a service account; the key file stays outside the repository, referenced by `GOOGLE_SERVICE_ACCOUNT_FILE`. A view-only link is refused at import. Replaces OAuth sign-in (D-018) and the Drive spreadsheet list (D-020). | Confirmed (2026-11-26) |
+| D-028 | One combined speed-and-correctness score per answer unit: only correct submissions are ranked by server receipt time; ranks 1, 2, 3 earn 3, 2, 1 points and everyone else 0. Ties share a rank and skip the next: two firsts both earn 3 and the next team is third (1 point); two thirds both earn 1. Supersedes D-001, D-002, and D-026. | Confirmed (2026-11-26) |
+| D-029 | Export writes, for each answer unit, the answers of the team that submitted first, whether correct or not; a group writes all of that team's sub-answers. Same-millisecond submissions are ordered by arrival. | Confirmed (2026-11-26) |
+| D-019 | Winning answers are written directly into the blank answer cells of the original imported spreadsheet (no copy). Local .xlsx upload and .xlsx export are removed; the .xlsx samples remain only as test fixtures. | Confirmed; which answers are written is amended by D-029 |
 
 ## Initially Agreed Database Categories
 
@@ -77,8 +80,6 @@ Verification: `uv run python manage.py test` ran 68 tests, all passing
 ## Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
-- Correctness ranking order and tie handling.
-- Whether per-question scores are aggregated across an activity.
 - Whether paired Guided Notes sub-items are one question or separate questions,
   and which is the one-submission unit.
 - Whether Teachers may create other Teacher accounts; the initial local Teacher is bootstrapped with Django `createsuperuser`.

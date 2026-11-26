@@ -15,9 +15,10 @@ def recompute_unit_scores(activity_id, unit_key):
     in the unit and each answer is correct (a group question scores only when
     answered completely and correctly). Only correct submissions are ranked by
     speed, so when the fastest team is wrong the fastest correct team wins.
-    Speed and correctness are ranked separately and each ranking awards
-    3 / 2 / 1 rank points. Every answer row of a team's unit submission
-    stores the unit's ranks.
+    One combined score: correct teams ranked 1 / 2 / 3 earn 3 / 2 / 1 points
+    and everyone else 0. Ties share a rank (1, 1, 3 earn 3, 3, 1; two teams
+    tied for third both earn 1). Every answer row of a team's unit
+    submission stores the unit's rank and points.
     """
     question_ids = list(
         Question.objects.filter(activity_id=activity_id, number=unit_key).values_list("pk", flat=True)
@@ -42,24 +43,21 @@ def recompute_unit_scores(activity_id, unit_key):
         key=lambda team_id: (team_bucket(by_team[team_id]), min(a.pk for a in by_team[team_id])),
     )
     # Competition ranking on millisecond receipt buckets (ties: 1, 1, 3).
-    speed_rank_by_team = {}
+    rank_by_team = {}
     prior_bucket = None
     position = 1
     for index, team_id in enumerate(correct_teams):
         bucket = team_bucket(by_team[team_id])
         if prior_bucket is not None and bucket != prior_bucket:
             position = index + 1
-        speed_rank_by_team[team_id] = position
+        rank_by_team[team_id] = position
         prior_bucket = bucket
 
     existing = {score.answer_id: score for score in Score.objects.filter(answer__in=answers)}
     for team_id, team_answers in by_team.items():
-        correct = team_correct(team_answers)
-        speed_rank = speed_rank_by_team.get(team_id)
+        rank = rank_by_team.get(team_id)
         for answer in team_answers:
             score = existing.get(answer.pk) or Score(answer=answer)
-            score.speed_rank = speed_rank
-            score.speed_points = RANK_POINTS.get(speed_rank)
-            score.correctness_rank = 1 if correct else None
-            score.correctness_points = 3 if correct else None
+            score.rank = rank
+            score.points = RANK_POINTS.get(rank, 0)
             score.save()

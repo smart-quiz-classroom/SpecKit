@@ -45,8 +45,8 @@ class GoogleSheetsError(GuidedNotesError):
     """Google Sheets could not be read or written."""
 
 
-class GoogleNotConnected(GoogleSheetsError):
-    pass
+class GoogleNotConfigured(GoogleSheetsError):
+    """The server's service account is missing, invalid, or was refused."""
 
 
 class GoogleSheetsAccessDenied(GoogleSheetsError):

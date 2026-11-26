@@ -10,7 +10,7 @@
 ### Session 2026-11-20
 
 - Q: How does the system obtain correct reference answers without teacher confirmation? → A: The Teacher enters the answer key during activity preparation; the system evaluates submissions automatically.
-- Q: How are speed and correctness scores calculated separately? → A: Apply 3, 2, and 1 rank points separately to both the speed ranking and the correctness ranking for each question. (A single-winner rule, D-025, was tried on 2026-11-25 and reverted by D-026 on 2026-11-26.)
+- Q: How are speed and correctness scores calculated? → A (updated 2026-11-26): One combined score per answer unit (D-028): only correct submissions are ranked by server receipt time, and ranks 1, 2 and 3 earn 3, 2 and 1 points; everyone else earns 0. Same-millisecond correct submissions share a rank and the next rank is skipped: two teams tied for first both earn 3 and the next team is third (1 point); two teams tied for third both earn 1. The earlier separate speed and correctness scores (D-001/D-002) and the single-winner rule (D-025) are superseded.
 - Q: Do incorrect answers participate in speed ranking? → A: No. Only correct submissions participate in speed ranking; incorrect answers receive no speed rank or speed points.
 - Q: What timestamp precision defines simultaneous submissions? → A: Submissions with the same server-side receipt timestamp at millisecond precision are simultaneous.
 - Q: How should Activity and Team data be represented while preserving the initial seven table categories? → A: Preserve all seven categories and add Activity and Team categories; explicitly model team membership as a relationship or separate table as needed.
@@ -29,9 +29,9 @@
 
 The TA clarified that "Guided Notes are stored as Google Sheets" means the system must read and write the Teacher's online Google Sheets directly, not download them as `.xlsx` files and process them offline.
 
-- Q: How does the system access the Teacher's Google Sheets? → A: The Teacher signs in with their own Google account through OAuth 2.0 and grants the Google Sheets scope. Credentials stay in the Teacher's server-side session and are discarded on sign out or disconnect; the OAuth client secret file is kept outside the repository and referenced by an environment variable.
-- Q: Where are winning answers exported? → A: Directly into the blank answer cells of the same (original) Google Sheets spreadsheet that was imported. No copy is created.
-- Q: How does the Teacher choose which spreadsheet to import? → A: After connecting, the system lists the spreadsheets in the Teacher's Google Drive (including ones shared with them), newest first and searchable by name, and the Teacher picks one; no link needs to be pasted. This uses the read-only Drive metadata scope, which cannot read file contents or change files.
+- Q: How does the system access the Teacher's Google Sheets? → A (updated 2026-11-26, D-027): The Teacher pastes the spreadsheet link and does not sign in to Google. The spreadsheet's general access is set to "Anyone with the link: Editor" (or it is shared with the service account). The server reads and writes it with a service account whose key file stays outside the repository and is referenced by `GOOGLE_SERVICE_ACCOUNT_FILE`.
+- Q: Which answers are exported, and where? → A (updated 2026-11-26, D-029): For each answer unit, the answers of the team that submitted first, whether correct or not (a group writes all of that team's sub-answers), are written directly into the blank answer cells of the original imported spreadsheet. No copy is created.
+- Q: How does the Teacher choose which spreadsheet to import? → A (updated 2026-11-26, D-027): By pasting its Google Sheets link. The Drive spreadsheet list and Google sign-in (D-020, D-018) are removed.
 - Q: Is local `.xlsx` upload kept? → A: No. Local `.xlsx` upload and `.xlsx` export are removed. The supplied `.xlsx` samples remain in the repository only as offline test fixtures that represent the two Google Sheets templates.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -52,25 +52,25 @@ A Teacher imports Guided Notes, creates and manages a quiz activity, and starts 
 
 ### User Story 2 - Import and export Guided Notes (Priority: P1)
 
-A Teacher connects their Google account, chooses a Guided Notes spreadsheet from the list of spreadsheets in their Google Drive, prepares an activity from either supplied layout, and after the activity writes the winning group answers into the corresponding blank answer cells of that same spreadsheet.
-**Why this priority**: Guided Notes are the question source and the required destination for winning answers.
-**Independent Test**: Import each supplied template from Google Sheets, compare the imported question count with the source, complete an activity, export winning answers, and reopen the spreadsheet to confirm that only the intended blank answer cells changed.
+A Teacher pastes the link of a Guided Notes spreadsheet that anyone with the link may edit, prepares an activity from either supplied layout, and after the activity writes each unit's fastest group answer (correct or not) into the corresponding blank answer cells of that same spreadsheet.
+**Why this priority**: Guided Notes are the question source and the required destination for the exported answers.
+**Independent Test**: Import each supplied template from Google Sheets, compare the imported question count with the source, complete an activity, export the fastest answers, and reopen the spreadsheet to confirm that only the intended blank answer cells changed.
 **Acceptance Scenarios**:
 1. **Given** a Teacher imports the supplied single-question template, **When** the import completes, **Then** the imported question count matches the question entries in that source.
 2. **Given** a Teacher imports the supplied group-question plus single-question template, **When** the import completes, **Then** all six populated prompt regions across its four numbered sections are retained with their section numbers and sub-item markers.
-3. **Given** an activity has winning group answers, **When** a Teacher exports them, **Then** grouped sub-item answers are written into their adjacent blank answer cells and single-prompt answers into their blank merged answer areas, while preserving markers and worksheet structure.
+3. **Given** an activity has submitted group answers, **When** a Teacher exports them, **Then** grouped sub-item answers are written into their adjacent blank answer cells and single-prompt answers into their blank merged answer areas, while preserving markers and worksheet structure.
 4. **Given** a Guided Notes layout has changed, **When** it is imported, **Then** the system does not depend on fixed cell coordinates to identify question and answer areas.
 
 ---
 
 ### User Story 3 - Monitor submissions and review results (Priority: P2)
 
-A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, speed and correctness scores, and rankings after ending the activity.
+A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, ranks, and points after ending the activity.
 **Why this priority**: Teachers need visibility during play and a clear account of the outcome after play.
 **Independent Test**: Run an activity with multiple groups and questions. Verify that the Teacher can monitor submissions while Students cannot see peer submissions, and that results are evaluated per question after the activity ends.
 **Acceptance Scenarios**:
 1. **Given** an activity is active, **When** groups submit answers, **Then** the Teacher can monitor those submissions.
-2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show separate speed and correctness rankings and score totals for each question.
+2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show, for each question, every team's correctness, rank, and points, and each team's total.
 3. **Given** multiple correct valid answers have the same millisecond receipt timestamp, **When** the system determines their speed ranking, **Then** they share rank 1, the next rank is skipped, and ranks 1, 1, 3 receive 3, 3, 1 points.
 
 ---
@@ -85,11 +85,10 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - A submission cannot be compared to the Teacher-entered answer key under the eventual answer-matching rules; answer normalization and accepted variants remain unresolved.
 - A Guided Notes file has a different layout, missing expected content, or a different number of populated question entries.
 - The group-and-single template contains two numbered sections with paired prompt regions and full-width sub-item markers, plus two single-prompt sections.
-- A winning answer's corresponding target cell is already nonblank or the merged answer region differs from the supplied sample.
+- An exported answer's corresponding target cell is already nonblank or the merged answer region differs from the supplied sample.
 - A Student attempts to view another group's submission before the activity ends.
-- The Teacher has not connected a Google account, the authorization has expired or been revoked, or the account cannot edit the spreadsheet.
-- The Teacher's Google Drive has no spreadsheets, a search matches none, the chosen spreadsheet was deleted, or the Google Drive API is not enabled.
-- The Teacher unticks one of the requested permissions on Google's consent screen, or connected before a permission was added.
+- The service account is not configured or its key is invalid, or the pasted link is not a Google Sheets link.
+- The linked spreadsheet does not exist, is not shared by link, is shared view-only, or the Google Sheets or Drive API is not enabled.
 - The spreadsheet layout is changed in Google Sheets after import (for example, rows inserted above the table), so stored answer targets would point at the wrong cells.
 - Answers are exported a second time, or a Teacher typed into an answer cell after import.
 
@@ -98,7 +97,7 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 ### Functional Requirements
 
 - **FR-001**: The system MUST provide Teacher and Student roles.
-- **FR-002**: The system MUST allow a Teacher to import Guided Notes directly from an online Google Sheets spreadsheet in their own Google account, chosen from a list of the spreadsheets in their Google Drive (no link needs to be pasted), through the Google Sheets API, based on the supplied single-question and group-question plus single-question templates. Local `.xlsx` upload is not supported.
+- **FR-002**: The system MUST allow a Teacher to import Guided Notes directly from an online Google Sheets spreadsheet by pasting its link, through the Google Sheets API, based on the supplied single-question and group-question plus single-question templates. The Teacher does not sign in to Google. Local `.xlsx` upload is not supported.
 - **FR-003**: The system MUST retain all populated prompt regions and keep the imported question count consistent with the source's logical question units. It MAY omit question text; importing question text is not mandatory. For the group-and-single sample, the source has six prompt regions across four numbered sections; how those units become quiz questions remains deferred.
 - **FR-004**: The system MUST allow a Teacher to create and manage quiz activities, start them, and end them.
 - **FR-005**: The system MUST allow Students to take part in an activity as their Teacher-assigned team. When the Teacher starts the activity, every answer unit MUST be shown to Students at once as fillable blanks, and Students MAY answer the units in any order until the Teacher ends the activity (D-021).
@@ -109,11 +108,11 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-010**: The system MUST synchronize the activity state for all users in an activity, and MUST show every member of a team which answer units their team has already submitted.
 - **FR-011**: Before an activity ends, the system MUST prevent Students from viewing other groups' submissions. A Teacher MUST be able to monitor submissions during the activity.
 - **FR-012**: After an activity ends, Students MUST be able to view results. Teachers MUST be able to view results and rankings.
-- **FR-013**: For each question, the system MUST calculate and store separate speed and correctness rankings and score totals.
-- **FR-014**: For each question, the system MUST calculate and store speed and correctness points separately. Rank positions receive 3 points for first, 2 for second, and 1 for third in each ranking. For simultaneous correct speed-ranked answers, each team sharing first place receives 3 points and the next rank is skipped. Other correctness-ranking tie behavior remains unresolved.
-- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same speed rank and the next rank MUST be skipped. The confirmed example is ranks 1, 1, 3; the resulting points are 3, 3, and 1. This rule does not define ties in the correctness ranking.
+- **FR-013**: For each answer unit, the system MUST calculate and store each team's rank among correct submissions and its points.
+- **FR-014**: One combined score per answer unit (D-028): only correct submissions are ranked by server receipt time, and ranks 1, 2 and 3 earn 3, 2 and 1 points; everyone else earns 0. Same-millisecond correct submissions share a rank and the next rank is skipped: two teams tied for first both earn 3 and the next team is third (1 point); two teams tied for third both earn 1.
+- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same rank and the next rank MUST be skipped. Ranks 1, 1, 3 earn 3, 3, 1 points; ranks 1, 2, 3, 3 earn 3, 2, 1, 1 points.
 - **FR-016**: The system MUST check correctness separately for each question. Teacher confirmation of answer correctness is not required.
-- **FR-017**: For the supplied single-question layout, the system MUST write each winning answer into its corresponding blank merged answer area. For the group-and-single layout, it MUST write a sub-item answer into the blank cell adjacent to its existing `（1）` or `（2）`, or into the blank merged answer area for a single prompt. The system MUST write these answers directly into the original Google Sheets spreadsheet through the Google Sheets API, as plain text that is never evaluated as a formula.
+- **FR-017**: For each answer unit, the system MUST export the answers of the team that submitted first, whether correct or not (D-029); a group exports all of that team's sub-answers. For the supplied single-question layout, each answer goes into its blank merged answer area. For the group-and-single layout, a sub-item answer goes into the blank cell adjacent to its existing `（1）` or `（2）`, and a single prompt into its blank merged answer area. Answers are written directly into the original Google Sheets spreadsheet through the Google Sheets API, as plain text that is never evaluated as a formula.
 - **FR-018**: The system MUST identify question and answer areas from worksheet labels, merged-range relationships, section numbers, sub-item markers, and their relative positions; it MUST NOT rely on fixed cell coordinates.
 - **FR-019**: The system MUST preserve the seven initially agreed logical table categories: `Account`, `Score`, `AnswerTime`, `Question`, `Answer`, `AccountPermission`, and `OperationLog`.
 - **FR-020**: The system MUST add logical `Activity` and `Team` categories to represent activity management and group participation while preserving the initial seven categories.
@@ -121,7 +120,7 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-022**: The data model MUST represent the relationship between activities and their questions. This specification does not define whether a separate association table is required.
 - **FR-023**: The system MUST retain every populated prompt region in the supplied Guided Notes and preserve its displayed section number and optional sub-item marker. Sub-items that share one displayed number form one group answer unit: they MUST be submitted together with every blank filled, share one receipt time, and count as correct only when every sub-item is correct (D-022).
 - **FR-024**: When exporting, the system MUST change only the corresponding blank answer cells of the original spreadsheet; worksheet names, Unicode text, existing values and markers, merged ranges, formatting, row heights, column widths, and spacer rows MUST remain unchanged. Before writing, the system MUST read the spreadsheet again and write nothing if its layout no longer matches the import or if any answer cell is no longer blank.
-- **FR-025**: The Teacher MUST authorize Google Sheets access with their own Google account through OAuth 2.0. OAuth credentials MUST NOT be stored in source code, documentation, or the repository, MUST NOT be sent to the browser, and MUST be discarded when the Teacher signs out or disconnects. The requested Google permissions MUST be limited to editing spreadsheets and read-only Drive file metadata; if either is not granted, the system MUST ask the Teacher to reconnect. Students never access Google Sheets.
+- **FR-025**: The system MUST access Google Sheets with a server-side service account (D-027). The service account key MUST NOT be stored in source code, documentation, or the repository and MUST NOT be sent to the browser; its path is configured by `GOOGLE_SERVICE_ACCOUNT_FILE`. The requested scopes MUST be limited to editing spreadsheets and read-only Drive file metadata (used to refuse a view-only link before an activity is played). Teachers do not sign in to Google, and Students never access Google Sheets.
 
 ### Guided Notes Sample Inspection
 
@@ -135,7 +134,7 @@ Inspection findings relevant to the specification:
 - In `group-and-single.xlsx`, four displayed numbered sections appear in column B, but there are six populated prompt regions. The first two section numbers are vertically merged across two prompt rows each; each prompt area is merged across C:F. In those paired rows, column G contains the full-width sub-item marker `（1）` or `（2）`, and the adjacent column H cell is blank for the answer. The other two numbered sections each have one prompt and a blank G:H merged answer area.
 - Example coordinates from these workbooks are recorded to describe the supplied files, not as fixed parser rules: both titles are merged B2:H2; headers are on row 4; prompts begin below the header. The importer MUST discover equivalent structure through labels, merges, and relative relationships rather than requiring these addresses.
 - A displayed section number alone is not a unique identifier for every populated prompt region in the group-and-single template. Retain the section number and its sub-item marker where present; do not overwrite the marker when exporting an answer.
-- For the supplied layouts, a winning answer MUST be written into the corresponding blank answer cell: the separate blank cell adjacent to a `（1）`/`（2）` marker for a grouped sub-item, or the blank merged answer area for a single prompt. Export MUST preserve the worksheet name, text, markers, merged ranges, styles, row heights, column widths, and spacer rows; only the intended blank answer cells in the spreadsheet may change.
+- For the supplied layouts, an exported answer MUST be written into the corresponding blank answer cell: the separate blank cell adjacent to a `（1）`/`（2）` marker for a grouped sub-item, or the blank merged answer area for a single prompt. Export MUST preserve the worksheet name, text, markers, merged ranges, styles, row heights, column widths, and spacer rows; only the intended blank answer cells in the spreadsheet may change.
 - The MVP reads the Google Sheets spreadsheet's cell values and merged ranges through the Google Sheets API and applies the same structural analysis; it writes answers back to the same spreadsheet.
 - The group-and-single sample clearly contains six populated prompt regions in four numbered sections, but it does not establish whether each pair of sub-items is presented as two separately played questions or as one grouped quiz question. The activity question count and evaluation unit remain unresolved.
 - For import/export analysis, distinguish a **numbered section** (the displayed question number), a **prompt region** (one populated question-text region, optionally accompanied by a sub-item marker), and an **answer target** (the blank cell or merged range associated with that prompt). These are source-layout concepts and do not by themselves add database tables.
@@ -154,13 +153,12 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 - **Question**: Belongs to one Activity and holds its displayed number, optional sub-item, prompt, and Teacher-entered answer key.
 - **Answer**: A Team's response to a Question, unique per Team/Question.
 - **AnswerTime**: Separate server receipt timestamp associated one-to-one with Answer.
-- **Score**: Separate speed and correctness rank/point values associated with Answer.
+- **Score**: Rank among correct submissions and combined points (3 / 2 / 1 for ranks 1 / 2 / 3, otherwise 0) associated with Answer.
 - **OperationLog**: Record of an operation and its actor/time; event details remain open.
 
 ### Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
-- Correctness-ranking eligibility, order, and tie behavior; cross-question score aggregation.
 - Activity lifecycle (resolved: all units open at once, D-021), submission-at-end ordering, state recovery, client network scope, and synchronization target.
 - Whether Teachers may create other Teacher accounts. The initial local Teacher is bootstrapped with Django `createsuperuser`; creating additional Teachers through the Teacher interface is not included.
 - Activity, Question, Answer, AnswerTime, Score, and OperationLog details that depend on the decisions above.
@@ -175,9 +173,9 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 - **SC-003**: In every tested activity state transition, all participating users are shown the same activity state, and every Student sees all answer units while the activity is started.
 - **SC-004**: In every pre-end visibility scenario, no Student can view another group's submission, while the Teacher can monitor submissions.
 - **SC-005**: For each question, correctness is evaluated against the Teacher-entered answer key, and only correct submissions participate in speed ranking.
-- **SC-006**: For each question, speed and correctness rankings award 3/2/1 points independently; separate score totals are reproducible from recorded submissions. The confirmed simultaneous-correct speed tie awards 3, 3, and 1 points for ranks 1, 1, 3. Other correctness-ranking ties and cross-question aggregation remain deferred.
-- **SC-007**: Exported winning answers occupy the adjacent blank cell for each marked grouped sub-item or the blank merged answer area for each single prompt. No other cell of the spreadsheet changes; worksheet name, text, markers, merges, formatting, row/column dimensions, and spacer rows are preserved.
-- **SC-008**: A Teacher can complete the MVP flow of importing notes, preparing and running an activity, monitoring submissions, ending the activity, reviewing results, and exporting winning answers without using a manual buzzer.
+- **SC-006**: For each answer unit, correct teams ranked 1 / 2 / 3 earn 3 / 2 / 1 points and every other team 0, including the tie cases in FR-015; per-team totals are reproducible from recorded submissions.
+- **SC-007**: Exported answers occupy the adjacent blank cell for each marked grouped sub-item or the blank merged answer area for each single prompt. No other cell of the spreadsheet changes; worksheet name, text, markers, merges, formatting, row/column dimensions, and spacer rows are preserved.
+- **SC-008**: A Teacher can complete the MVP flow of importing notes, preparing and running an activity, monitoring submissions, ending the activity, reviewing results, and exporting the fastest answers without using a manual buzzer.
 
 ## Assumptions
 

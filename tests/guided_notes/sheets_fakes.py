@@ -61,19 +61,7 @@ class FakeSheetsClient:
     def __init__(self, *spreadsheets):
         self.spreadsheets = {item["spreadsheetId"]: deepcopy(item) for item in spreadsheets}
         self.writes = []
-        self.view_only = set()  # Spreadsheet IDs shared with the Teacher as view-only.
-
-    def list_spreadsheets(self, search="", limit=50):
-        self.searches = getattr(self, "searches", []) + [search]
-        files = [
-            {"id": sid, "name": data["properties"]["title"], "modifiedTime": "2026-11-23T09:30:00.000Z",
-             "owners": [{"displayName": "Test Teacher", "me": True}],
-             "capabilities": {"canEdit": sid not in self.view_only}}
-            for sid, data in self.spreadsheets.items()
-        ]
-        if search:
-            files = [f for f in files if search.casefold() in f["name"].casefold()]
-        return files[:limit]
+        self.view_only = set()  # Spreadsheet IDs whose link only grants view access.
 
     def can_edit(self, spreadsheet_id):
         if spreadsheet_id not in self.spreadsheets:
@@ -119,7 +107,7 @@ class FakeSheetsClient:
 
 
 def import_sample(owner, name="single-question.xlsx", spreadsheet_id="sample-sheet-0123456789abcdef"):
-    """Import a supplied sample as if it were the owner's Google Sheet."""
+    """Import a supplied sample as if its Google Sheets link had been pasted."""
     from apps.guided_notes.google_sheets import spreadsheet_url
     from apps.guided_notes.services import import_google_sheet
 

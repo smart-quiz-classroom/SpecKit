@@ -24,15 +24,12 @@ and permission boundaries are the contract.
 | `POST /teacher/activities/{activity_id}/start/` | Teacher | Starts an eligible activity and publishes the active state. |
 | `POST /teacher/activities/{activity_id}/end/` | Teacher | Ends the activity and unlocks the approved result view. |
 | `GET /activities/{activity_id}/state/` | Teacher or Student | Returns the caller-safe activity state snapshot for polling (number of open answer units and, for a Student, only their own team's submitted units). |
-| `GET /teacher/activities/{activity_id}/submissions/` | Teacher | Returns, per answer unit, every team's answers, correctness, receipt time, speed rank, and the current scorer (fastest correct team). |
+| `GET /teacher/activities/{activity_id}/submissions/` | Teacher | Returns, per answer unit, every team's answers, correctness, receipt time, rank, points, and the current scorer (fastest correct team). |
 | `POST /activities/{activity_id}/answers/` | Student | Accepts one answer unit (a single blank or a whole group) for the caller's team while the activity is started. |
 | `GET /activities/{activity_id}/results/` | Teacher or Student after end | Returns results according to the approved visibility and ranking rules. |
-| `GET /manage/guided-notes/?q=` | Teacher | Shows Google connection status and, once connected, lists up to 50 spreadsheets from the Teacher's Google Drive (newest first, optional name search `q`). |
-| `POST /manage/guided-notes/` | Teacher | Form field `spreadsheet_id` (chosen from the list). Reads the spreadsheet through the Sheets API and records its prompt/answer-cell mapping. |
-| `GET /manage/guided-notes/google/connect/` | Teacher | Starts Google OAuth (state + PKCE kept in the session) and redirects to Google. Optional same-site `next`. |
-| `GET /manage/guided-notes/google/callback/` | Teacher | Verifies `state`, exchanges the code, stores credentials in the session only. |
-| `POST /manage/guided-notes/google/disconnect/` | Teacher | Discards the session's Google credentials. |
-| `POST /manage/guided-notes/activities/{activity_id}/export/` | Owning Teacher, after end | Writes each answer unit's winning answers (for a group, all sub-answers of the winning team) into its blank answer cell in the original spreadsheet, then redirects to the activity list with a message. Writes nothing if the layout changed or a target is not blank. |
+| `GET /manage/guided-notes/` | Teacher | Shows the link form and the sharing instructions ("Anyone with the link: Editor"); explains setup if `GOOGLE_SERVICE_ACCOUNT_FILE` is missing. |
+| `POST /manage/guided-notes/` | Teacher | Form field `sheet_url` (a Google Sheets link or ID). Refuses a view-only spreadsheet, reads it through the Sheets API with the service account, and records its prompt/answer-cell mapping. |
+| `POST /manage/guided-notes/activities/{activity_id}/export/` | Owning Teacher, after end | Writes each answer unit's fastest answers, correct or not (for a group, all sub-answers of the fastest team) into its blank answer cell in the original spreadsheet, then redirects to the activity list with a message. Writes nothing if the layout changed or a target is not blank. |
 
 ## State Poll Response
 

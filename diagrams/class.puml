@@ -10,8 +10,8 @@ class AccountPermission <<initial category>> {
   Teacher / Student role
 }
 class Score <<initial category>> {
-  speed score
-  correctness score
+  rank among correct submissions
+  points (3 / 2 / 1 for ranks 1 / 2 / 3, else 0)
 }
 class AnswerTime <<initial category>> {
   server-side receipt timestamp, millisecond precision
@@ -61,7 +61,7 @@ Team "1" -- "0..*" Answer : submits as group
 Question "1" -- "0..*" Answer : receives answers
 Question .. Answer : evaluated separately
 Answer "1" -- "0..1" AnswerTime : receipt time
-Answer "1" -- "0..1" Score : separate speed / correctness values
+Answer "1" -- "0..1" Score : rank and combined points
 Activity .. Team : participation through answers
 Account .. OperationLog : operation association
 Activity .. OperationLog : activity operation association
@@ -83,9 +83,9 @@ is retained and cannot be replaced.
 end note
 
 note right of Score
-Same-millisecond correct speed answers share rank and skip the next rank.
-Example ranks 1, 1, 3 receive 3, 3, 1 points.
-Speed and correctness scores remain separate.
+One combined speed-and-correctness score.
+Same-millisecond correct answers share rank and skip the next rank:
+1, 1, 3 earn 3, 3, 1; 1, 2, 3, 3 earn 3, 2, 1, 1.
 end note
 
 note right of AnswerTarget
@@ -122,8 +122,7 @@ Feature 001 approves a separate AccountPermission role record,
 TeamMembership, Django auth/session support tables, and the
 direct Activity-to-Question relationship. Later-feature fields
 and behavior remain gated by unresolved decisions.
-Grouped-prompt-to-question mapping, correctness-ranking ties,
-aggregation, and answer matching remain deferred.
+Answer matching rules remain deferred.
 end note
 @enduml
 

@@ -8,7 +8,7 @@ separately. Do not infer rules from an unresolved question.
 
 - The two user roles are Teacher and Student.
 - Teachers can import Guided Notes, create/manage quiz activities, start/end
-  activities, monitor submissions/results, and export winning group answers
+  activities, monitor submissions/results, and export the fastest group answers
   into the blank answer cells of the original Guided Notes spreadsheet on
   Google Sheets.
 - Students join activities as groups, view the current question, and submit
@@ -36,12 +36,13 @@ separately. Do not infer rules from an unresolved question.
 
 ### Scoring and ranking
 
-- Speed score and correctness score are calculated and stored separately.
-- Rank points are 3 for first, 2 for second, and 1 for third place in each
-  ranking.
+- (Updated 2026-11-26, decision log D-028.) One combined score per question
+  or group: only correct answers are ranked by server receipt time, and the
+  first, second, and third fastest correct teams earn 3, 2, and 1 points.
+  Wrong answers and fourth place onward earn 0.
 - Simultaneous correct answers share rank and the next rank is skipped. The
-  confirmed example is ranks 1, 1, 3; under the rank-point mapping, each first
-  place receives 3 points and third place receives 1 point.
+  confirmed example is ranks 1, 1, 3, earning 3, 3, 1 points (there is no second
+  place); two teams tied for third both earn 1 point.
 - Correctness is evaluated separately for each question.
 
 ### Initially agreed database categories
@@ -64,8 +65,10 @@ The seven initial logical categories are preserved:
 - The local stack is Python 3.11, Django, `uv`, and SQLite.
 - Guided Notes are read from and written to the Teacher's online Google Sheets
   through the Google Sheets API (TA clarification, 2026-11-23). The Teacher
-  authorizes access with their own Google account via OAuth 2.0. Winning
-  answers are written into the original spreadsheet. Local `.xlsx` upload is
+  pastes the spreadsheet link (shared as "Anyone with the link: Editor") and
+  does not sign in to Google; the server uses a service account (D-027). For
+  each question or group, the fastest team's answers, correct or not, are
+  written into the original spreadsheet (D-029). Local `.xlsx` upload is
   not supported.
 - Guided Notes question and answer targets are detected dynamically from
   worksheet structure and markers; fixed cell coordinates are not allowed.

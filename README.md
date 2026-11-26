@@ -2,14 +2,14 @@
 
 NCU SE6005 軟體工程期末專題（SpecKit 組）。一套在本機執行、以「組」為單位的課堂搶答系統：
 
-- 教師以自己的 Google 帳號授權後，系統直接列出他雲端硬碟裡的 **Google Sheets**，點選學習單即匯入，系統從線上試算表讀出題目與填空格（不需要貼連結）
+- 教師貼上學習單的 **Google Sheets 連結**即可匯入（不需要登入 Google），系統從線上試算表讀出題目與填空格
 - 教師建立活動、輸入標準答案、開始搶答，所有題目同時開放作答（每題／每個題組各自計分）
 - 學生以組為單位作答，系統依伺服器收到的時間自動判斷對錯、計分與排名，所有人的畫面自動同步
-- 活動結束後教師檢視結果，並把各題搶答成功的答案**直接寫回原本那份 Google Sheets 的填空格**
+- 活動結束後教師檢視結果，並把各題**最快送出的答案（不論對錯）直接寫回原本那份 Google Sheets 的填空格**
 
 本專案以 [Spec Kit](https://github.com/github/spec-kit) 流程開發（constitution → specify → clarify → plan → tasks → implement），並採用 Diagram First Development（PlantUML）。
 
-- 技術：Python 3.11、Django 5.2、SQLite、Google Sheets API v4（OAuth 2.0），套件以 `uv` 管理
+- 技術：Python 3.11、Django 5.2、SQLite、Google Sheets API v4（服務帳號），套件以 `uv` 管理
 - 角色：教師（Teacher）、學生（Student）
 
 ---
@@ -52,7 +52,7 @@ NCU SE6005 軟體工程期末專題（SpecKit 組）。一套在本機執行、�
 ## 環境需求
 
 - [uv](https://docs.astral.sh/uv/)（會自動下載 Python 3.11）
-- 一個 Google 帳號，以及可以編輯的 Google Sheets 學習單
+- 一份 Google Sheets 學習單，共用設定為「知道連結的任何人」可以編輯
 - 瀏覽器。測試多個角色時，要用不同瀏覽器或不同模式（例如 Chrome、Chrome 無痕、Edge）；同一個瀏覽器的無痕視窗彼此共用登入狀態
 - （選用）Java 17+，只有重新產生 UML 圖時才需要
 
@@ -60,23 +60,23 @@ NCU SE6005 軟體工程期末專題（SpecKit 組）。一套在本機執行、�
 
 ## Google Cloud 設定（第一次使用必做）
 
-系統透過 Google Sheets API 直接讀寫線上試算表，需要一組 OAuth 用戶端。每位要執行系統的組員都要做一次（或由一人建立後，把下載的 JSON 私下傳給組員，**不要放進 Git**）。
+系統用一個 **服務帳號**（service account）透過 Google Sheets API 讀寫試算表，所以老師不用登入 Google，只要貼上試算表連結。服務帳號由組員設定一次即可（或由一人建立後，把金鑰 JSON 私下傳給組員，**不要放進 Git**）。
 
-1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立一個專案。
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立一個專案（之前建過的也可以沿用）。
 2. **APIs & Services → Library**，搜尋並啟用 **Google Sheets API** 與 **Google Drive API**。
-3. **Google Auth Platform（OAuth consent screen）**：
-   - User type 選 **External**，填入應用程式名稱與聯絡 email
-   - Audience 維持 **Testing**，並在 **Test users** 加入 Demo 時要登入的 Google 帳號
-4. **Clients → Create client**：
-   - Application type：**Web application**
-   - Authorized redirect URIs 加入：`http://127.0.0.1:8000/manage/guided-notes/google/callback/`
-5. 建立後下載 JSON，存到**專案資料夾以外**的位置，例如 `C:\Users\<你>\secrets\smart-quiz-client.json`。
+3. **IAM & Admin → Service Accounts → Create service account**：取一個名稱（例如 `smart-quiz`），不需要指派任何角色，直接完成。
+4. 點進剛建立的服務帳號 → **Keys → Add key → Create new key → JSON**，會下載一個 JSON 金鑰檔。
+5. 把金鑰檔存到**專案資料夾以外**的位置，例如 `C:\Users\<你>\secrets\smart-quiz-service-account.json`，並在 `.env` 設定 `GOOGLE_SERVICE_ACCOUNT_FILE`（見下一節）。
 
-> 第一次授權時 Google 會顯示「Google 尚未驗證這個應用程式」，這是 Testing 模式的正常提示，點「繼續」即可。
+> 金鑰檔等同密碼：不要放進 repo、不要貼到聊天群組或 prompt。如果不小心外流，到 Google Cloud 刪除那把金鑰再建一把新的。
 >
-> 系統會要求兩項權限，**兩項都要勾選**：
-> - **查看、編輯、建立及刪除你的 Google 試算表**：讀取學習單、寫回答案（實際上只會寫入作答格）
-> - **查看 Google 雲端硬碟檔案的相關資訊**：列出你的試算表名稱與修改時間，讓你直接點選；**看不到檔案內容，也不能修改任何檔案**
+> 系統只要求兩項權限：**編輯試算表**（讀取學習單、寫回答案，實際上只會寫入作答格），以及**唯讀查看雲端硬碟檔案資訊**（匯入前確認這個連結可以編輯；看不到檔案內容）。
+
+### 學習單的共用設定（每份學習單都要）
+
+在 Google Sheets 打開學習單 → 右上角 **共用** → **一般存取權** 改成 **知道連結的任何人**，角色選 **編輯者** → 複製連結。課程提供的範本如果只能檢視，請先「檔案 → 建立副本」，再設定副本的共用。
+
+不想公開試算表的話，也可以只把它共用給服務帳號的 email（匯入頁會顯示，格式像 `smart-quiz@<專案>.iam.gserviceaccount.com`），角色選編輯者。
 
 ---
 
@@ -91,12 +91,12 @@ copy .env.example .env      # macOS／Linux：cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"   # 產生一組 SECRET_KEY
 ```
 
-編輯 `.env`，填入剛產生的 `DJANGO_SECRET_KEY`、`DJANGO_DEBUG=true`，以及 OAuth 用戶端 JSON 的路徑（JSON 請放在專案資料夾以外），例如：
+編輯 `.env`，填入剛產生的 `DJANGO_SECRET_KEY`、`DJANGO_DEBUG=true`，以及服務帳號金鑰 JSON 的路徑（JSON 請放在專案資料夾以外），例如：
 
 ```
 DJANGO_SECRET_KEY=<剛產生的值>
 DJANGO_DEBUG=true
-GOOGLE_OAUTH_CLIENT_SECRETS_FILE=C:\Users\<你>\secrets\smart-quiz-client.json
+GOOGLE_SERVICE_ACCOUNT_FILE=C:\Users\<你>\secrets\smart-quiz-service-account.json
 ```
 
 之後每次只要：
@@ -117,7 +117,7 @@ uv run python manage.py runserver
 ```powershell
 $env:DJANGO_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
 $env:DJANGO_DEBUG = "true"
-$env:GOOGLE_OAUTH_CLIENT_SECRETS_FILE = "C:\Users\<你>\secrets\smart-quiz-client.json"
+$env:GOOGLE_SERVICE_ACCOUNT_FILE = "C:\Users\<你>\secrets\smart-quiz-service-account.json"
 uv sync
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
@@ -129,7 +129,7 @@ uv run python manage.py runserver
 ```bash
 export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
 export DJANGO_DEBUG=true
-export GOOGLE_OAUTH_CLIENT_SECRETS_FILE="$HOME/secrets/smart-quiz-client.json"
+export GOOGLE_SERVICE_ACCOUNT_FILE="$HOME/secrets/smart-quiz-service-account.json"
 uv sync
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
@@ -138,16 +138,13 @@ uv run python manage.py runserver
 
 開啟 **<http://127.0.0.1:8000/accounts/login/>**。
 
-> 請用 `127.0.0.1` 開啟，不要用 `localhost`。Google 會導回 `127.0.0.1`，若一開始用 `localhost`，瀏覽器會視為不同網站，登入狀態不一致，授權會失敗。
-
 ### 環境變數
 
 | 變數 | 必填 | 說明 |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | ✅ | 未設定時程式會報 `ImproperlyConfigured` 並停止 |
 | `DJANGO_DEBUG` | 本機開發請設 `true` | 設為 `false` 時 `runserver` 不提供靜態檔，頁面不會自動更新 |
-| `GOOGLE_OAUTH_CLIENT_SECRETS_FILE` | ✅ | 上一節下載的 OAuth 用戶端 JSON 路徑。未設定時，匯入頁會顯示設定說明 |
-| `GOOGLE_OAUTH_REDIRECT_URI` | 選填 | 預設 `http://127.0.0.1:8000/manage/guided-notes/google/callback/`，必須與 Google Cloud 設定的完全一致 |
+| `GOOGLE_SERVICE_ACCOUNT_FILE` | ✅ | 上一節下載的服務帳號金鑰 JSON 路徑。未設定或找不到檔案時，匯入頁會顯示設定說明與伺服器讀到的路徑 |
 | `DJANGO_ALLOWED_HOSTS` | 選填 | 預設 `localhost,127.0.0.1` |
 
 ---
@@ -157,12 +154,12 @@ uv run python manage.py runserver
 ### 教師
 
 1. 登入後進入教師首頁，**Create Team** 建立組別、**Create Student account** 建立學生（建立時指定組別）。每位學生只屬於一組，可用 **Assign Student to Team** 調整
-2. **Import Guided Notes (Google Sheets)** → **Connect Google account**，用自己的 Google 帳號授權
-3. 畫面列出你雲端硬碟裡的試算表（最近修改的在最前面，可用名稱搜尋），在學習單那一列按 **Import**。**學習單必須是你能編輯的**：課程提供的範本通常只能檢視，請先在 Google Sheets 選「檔案 → 建立副本」，再匯入副本；只能檢視的試算表會標示 View only，無法匯入。對應頁會列出偵測到的題號、小題與作答格
+2. 先把學習單的共用設定改成「知道連結的任何人：編輯者」（見上面〈學習單的共用設定〉）
+3. 到 **匯入學習單**，貼上試算表連結按 **匯入**。只能檢視的連結會被拒絕並顯示如何修改共用設定。對應頁會列出偵測到的題號、小題與作答格
 4. 點 **Create an activity from this spreadsheet**：填活動名稱，依畫面列出的題目順序，每行輸入一題的標準答案
 5. **Start** 開始活動 → 進 **Monitor** 即時查看各組作答 → 學生可任意順序作答所有填答格；結束時按 **End（結束搶答）**
-6. **Results** 查看每題各組的答案、對錯、速度與正確性名次和分數、搶答成功組別，各組積分合計，以及本活動的操作紀錄
-7. **Write winning answers to Google Sheet**：把各題搶答成功的答案寫回原試算表的填空格，可用 **Open Google Sheet** 直接開啟查看
+6. **Results** 查看每題各組的答案、對錯、名次與得分、第 1 名組別，各組總分，以及本活動的操作紀錄
+7. **寫回 Google Sheets**：把每題**最快送出的組別**的答案（不論對錯；題組整組寫入）寫回原試算表的填空格，結果頁會標示每題寫回的是哪一組
 
 ### 學生
 
@@ -182,11 +179,10 @@ uv run python manage.py runserver
 | 每組每題只能提交一次 | 資料庫唯一限制（team + question）；答錯也不能重交 |
 | 作答時間以伺服器為準 | 伺服器收到答案的時間，精確到毫秒，存在 `answer_time` 表 |
 | 自動判斷對錯，不需教師確認 | 與教師輸入的標準答案比對（去掉前後空白後必須完全相同） |
-| 速度、正確性分開計分 | `score` 表分別存 `speed_rank/points` 與 `correctness_rank/points` |
-| 前三名 3／2／1 分 | 速度排名：只有答對的組參加，依收到時間排序；最快的組答錯就由答對中最快的組拿第 1 名 |
+| 速度與正確性合併計分 | 每題（題組）只有答對的組依收到時間排名，前三快依序得 3／2／1 分，答錯或第 4 名以後 0 分。`score` 表存 `rank`（名次）與 `points`（得分） |
 | 題組 | 同一題號的小題算一個題組，要整組一起送出，全部答對才算答對 |
-| 同時答對並列 | 同一毫秒收到的答案名次相同、下一名順延：名次 1、1、3 → 分數 3、3、1 |
-| 搶答成功 | 每題速度第 1 名的答案，匯出時寫回 Google Sheets |
+| 同時答對並列 | 同一毫秒收到的正確答案名次相同、下一名順延：兩組並列第 1 名都得 3 分，下一組是第 3 名得 1 分（沒有第 2 名）；兩組並列第 3 名都得 1 分 |
+| 寫回 Google Sheets | 每題最快送出的組別的答案，不論對錯 |
 
 ---
 
@@ -196,7 +192,7 @@ uv run python manage.py runserver
 uv run python manage.py test   # 已有 .env 時直接執行；否則先設 $env:DJANGO_SECRET_KEY = "test-only-key"
 ```
 
-最近一次結果（2026-11-25）：**117 tests，全部通過**。
+最近一次結果（2026-11-26）：**113 tests，全部通過**。
 
 - 測試**不會連線到 Google**：`tests/guided_notes/sheets_fakes.py` 把範例學習單轉成 Google Sheets API 的回應格式，並模擬寫入，因此可以檢查答案是否寫進正確的格子、其他格子是否完全沒變
 - 學習單辨識另外以 7 種與範本不同的版面測試（表格位移、10 題、3 個小題的題組、未合併的作答格、多個工作表、英文與同義詞標題），模擬助教使用不同的學習單
@@ -211,11 +207,11 @@ smart_quiz/            Django 設定（settings、urls）
 apps/
   accounts/            帳號、角色（AccountPermission）、組別、權限檢查
   activities/          活動、題目、狀態轉換、作答單位（單題／題組）、狀態查詢 API
-  guided_notes/        Google 授權（google_auth.py）、Drive 清單與 Sheets API（google_sheets.py）、
+  guided_notes/        服務帳號（google_auth.py）、Sheets API 與連結解析（google_sheets.py）、
                        版面辨識（layout_parser.py）、匯入與寫回（services.py）
   submissions/         學生作答、伺服器收件時間
   answer_validation/   答案比對
-  scoring/             速度／正確性排名與計分
+  scoring/             名次與 3／2／1 計分
   results/             活動結果整理
   operation_log/       操作紀錄
 templates/             HTML 頁面（base.html 共用版型；教師、學生頁面）
@@ -244,7 +240,7 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 | `question` | 題目與標準答案 |
 | `answer` | 各組答案與對錯 |
 | `answer_time` | 伺服器收到答案的時間（毫秒） |
-| `score` | 速度與正確性的名次與分數 |
+| `score` | 每個答案的名次與得分（答對且前三快依序 3／2／1 分） |
 | `operation_log` | 操作紀錄：建組、建學生、分組、匯入、建立活動、開始、結束、作答接受／拒絕、寫回 Google Sheets |
 | `activity` | 活動（新增） |
 | `team` | 組別（新增） |
@@ -254,11 +250,10 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 
 ## 安全性與機敏資料
 
-- 程式碼與文件中沒有任何密碼或金鑰；`DJANGO_SECRET_KEY` 與 OAuth 用戶端 JSON 都由環境變數指定
+- 程式碼與文件中沒有任何密碼或金鑰；`DJANGO_SECRET_KEY` 與服務帳號金鑰 JSON 的路徑都由 `.env` 或環境變數指定，金鑰檔放在專案資料夾以外
 - `.gitignore` 排除 `.env`、`client_secret*.json`、`*credentials*.json`、`token*.json`、`db.sqlite3`、`media/`
-- Google 授權只存在教師的伺服器端 session，不會傳到瀏覽器；登出或按 **Disconnect Google account** 即刪除
-- 只要求兩項權限：編輯試算表、唯讀查看雲端硬碟檔案清單（看不到內容）。若授權時沒有兩項都勾，系統不會保存授權並要求重新連接
-- OAuth 使用 state 與 PKCE 防止偽造的回呼；授權後導回的網址只允許本站路徑
+- 服務帳號金鑰只在伺服器端讀取，不會傳到瀏覽器；只要求兩項權限：編輯試算表、唯讀查看雲端硬碟檔案資訊
+- 「知道連結的任何人可編輯」代表拿到連結的人都能改這份試算表，請只把連結給需要的人；也可以改成只共用給服務帳號
 - 寫回 Google Sheets 時以純文字（RAW）寫入，答案不會被當成公式執行
 - 寫入前會重新讀取試算表；若版面在匯入後被改動，或作答格已經有內容（例如重複匯出），**一格都不會寫入**
 - 學生不能使用任何 Google 相關功能
@@ -267,9 +262,7 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 
 ## 已知限制
 
-- **Google 授權以登入期間為單位**：教師每次登入後，第一次匯入或寫回前要按一次 Connect Google account
 - **寫回只能執行一次**：作答格有內容就不會再寫入。要重新寫回，需先在 Google Sheets 清空那些作答格
-- **正確性排名**：目前所有答對的組都算第 1 名、得 3 分；正式規則尚待團隊決定
 - **答案比對**：只去除前後空白；大小寫、全形半形、同義答案都視為不同
 - **同步方式**：以定時查詢（polling，約 0.5 秒）更新，不是 WebSocket
 - 尚待決定的需求詳見 [spec.md 的 Unresolved Decisions](specs/001-smart-quiz-classroom/spec.md)
@@ -283,12 +276,11 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 | 名稱 | 版本 | 授權 | 用途 |
 |---|---|---|---|
 | [Django](https://www.djangoproject.com/) | 5.2.19 | BSD-3-Clause | Web 框架 |
-| [google-auth](https://github.com/googleapis/google-auth-library-python) | 2.63.1 | Apache-2.0 | Google API 認證 |
-| [google-auth-oauthlib](https://github.com/googleapis/google-auth-library-python-oauthlib) | 1.5.0 | Apache-2.0 | OAuth 2.0 授權流程 |
+| [google-auth](https://github.com/googleapis/google-auth-library-python) | 2.63.1 | Apache-2.0 | Google 服務帳號認證 |
 | [requests](https://requests.readthedocs.io/) | 2.34.2 | Apache-2.0 | 呼叫 Google Sheets API |
 | [openpyxl](https://openpyxl.readthedocs.io/) | 3.1.5 | MIT | 在記憶體中重建試算表結構，供版面辨識使用 |
 
-間接相依的套件：asgiref、sqlparse（BSD-3-Clause）、tzdata（Apache-2.0）、et-xmlfile（MIT）、oauthlib（BSD-3-Clause）、requests-oauthlib（ISC）、urllib3、charset-normalizer（MIT）、idna（BSD-3-Clause）、certifi（MPL-2.0）、cryptography（Apache-2.0 或 BSD-3-Clause）、cffi（MIT-0）、pycparser（BSD-3-Clause）、pyasn1、pyasn1-modules（BSD-2-Clause）。確切版本以 [uv.lock](uv.lock) 為準。
+間接相依的套件：asgiref、sqlparse（BSD-3-Clause）、tzdata（Apache-2.0）、et-xmlfile（MIT）、urllib3、charset-normalizer（MIT）、idna（BSD-3-Clause）、certifi（MPL-2.0）、cryptography（Apache-2.0 或 BSD-3-Clause）、cffi（MIT-0）、pycparser（BSD-3-Clause）、pyasn1、pyasn1-modules（BSD-2-Clause）。確切版本以 [uv.lock](uv.lock) 為準。
 
 開發工具：
 

@@ -43,11 +43,10 @@ class AnswerUnitTests(TestCase):
                            unit_key=unit, answers=answers)
 
     def speed(self, team_index, question):
-        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).speed_rank
+        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).rank
 
     def points(self, team_index, question):
-        score = Score.objects.get(answer__team=self.teams[team_index], answer__question=question)
-        return score.speed_points, score.correctness_points
+        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).points
 
     def test_units_follow_source_order_and_group_by_number(self):
         units = self.activity.answer_units()
@@ -70,8 +69,8 @@ class AnswerUnitTests(TestCase):
         self.assertIsNone(self.speed(0, self.q2))
         self.assertEqual(self.speed(1, self.q2), 1)
         self.assertEqual(self.speed(2, self.q2), 2)
-        # Wrong answers earn no speed or correctness points; correct teams get 3/2 speed and 3 correctness.
-        self.assertEqual([self.points(i, self.q2) for i in range(3)], [(None, None), (3, 3), (2, 3)])
+        # One combined score: the wrong team gets 0, correct teams get 3 and 2.
+        self.assertEqual([self.points(i, self.q2) for i in range(3)], [0, 3, 2])
         transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.ENDED)
         self.activity.refresh_from_db()
         unit = next(item for item in activity_results(self.activity) if item["unit"].key == "2")
@@ -91,9 +90,9 @@ class AnswerUnitTests(TestCase):
             self.submit(0, "1", {self.g1.pk: "a", self.g2.pk: "wrong"})
             self.submit(1, "1", {self.g1.pk: "a", self.g2.pk: "b"})
         team0 = Score.objects.filter(answer__team=self.teams[0], answer__question__number="1")
-        self.assertEqual({(s.speed_rank, s.correctness_points) for s in team0}, {(None, None)})
+        self.assertEqual({(s.rank, s.points) for s in team0}, {(None, 0)})
         team1 = Score.objects.filter(answer__team=self.teams[1], answer__question__number="1")
-        self.assertEqual({(s.speed_rank, s.speed_points, s.correctness_points) for s in team1}, {(1, 3, 3)})
+        self.assertEqual({(s.rank, s.points) for s in team1}, {(1, 3)})
 
     def test_group_must_be_submitted_whole_and_complete(self):
         with self.assertRaisesMessage(ValidationError, "題組必須整組一起送出"):
@@ -168,18 +167,18 @@ class GroupExportTests(TestCase):
         self.media.disable()
         self.temp.cleanup()
 
-    def test_export_writes_the_whole_group_from_the_fastest_fully_correct_team(self):
+    def test_export_writes_the_whole_group_from_the_fastest_team_even_if_wrong(self):
         group = list(self.activity.questions.filter(number="1"))
         with patch("apps.submissions.services.server_receipt_time", side_effect=[at(0), at(5)]):
-            # Team 0 is faster but gets one sub-item wrong, so Team 1 wins the group.
+            # Team 0 is faster but gets one sub-item wrong; its answers are still written.
             submit_unit(student=self.students[0], activity_id=self.activity.pk, unit_key="1",
                         answers={group[0].pk: group[0].expected_answer, group[1].pk: "wrong"})
             submit_unit(student=self.students[1], activity_id=self.activity.pk, unit_key="1",
                         answers={q.pk: q.expected_answer for q in group})
         transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.ENDED)
         self.client.force_login(self.teacher)
-        with patch("apps.guided_notes.views.google_auth.client_for_request", return_value=self.sheets):
+        with patch("apps.guided_notes.views.google_auth.get_client", return_value=self.sheets):
             self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]))
         sheet_id = self.imported.spreadsheet_id
         self.assertEqual(self.sheets.cell(sheet_id, "學習單", "H5"), "key-1:1")
-        self.assertEqual(self.sheets.cell(sheet_id, "學習單", "H6"), "key-1:2")
+        self.assertEqual(self.sheets.cell(sheet_id, "學習單", "H6"), "wrong")

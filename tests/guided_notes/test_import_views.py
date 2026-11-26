@@ -1,20 +1,19 @@
-"""Teacher pages for connecting Google, importing a sheet, and writing answers back."""
+"""Teacher pages for importing a sheet by link and writing the fastest answers back."""
+from datetime import timedelta
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
 
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from apps.accounts.models import Account, Team, TeamMembership
 from apps.activities.models import Activity, Question
 from apps.guided_notes import google_auth
-from apps.guided_notes.google_auth import client_for_request as real_client_for_request
-from apps.guided_notes.exceptions import GoogleNotConnected
-from apps.guided_notes.google_sheets import spreadsheet_url
+from apps.guided_notes.exceptions import GoogleNotConfigured
+from apps.guided_notes.google_sheets import SCOPES, spreadsheet_url
 from apps.guided_notes.services import load_import
 from apps.operation_log.models import OperationLog
 from apps.scoring.models import Score
@@ -22,72 +21,58 @@ from apps.submissions.models import Answer, AnswerTime
 from tests.guided_notes.sheets_fakes import FakeSheetsClient, sample_spreadsheet
 
 SHEET_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
-CLIENT_CONFIG = {"web": {
-    "client_id": "test-client.apps.googleusercontent.com",
-    "client_secret": "test-only-placeholder",
-    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-    "token_uri": "https://oauth2.googleapis.com/token",
-    "redirect_uris": ["http://127.0.0.1:8000/manage/guided-notes/google/callback/"],
-}}
+SHEET_LINK = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit?usp=sharing"
+SERVICE_EMAIL = "quiz-bot@test-project.iam.gserviceaccount.com"
 
 
 class GoogleSheetsViewTestCase(TestCase):
+    patch_client = True
+
     def setUp(self):
         self.temp = TemporaryDirectory()
-        secrets = Path(self.temp.name) / "client_secret_test.json"
-        secrets.write_text(json.dumps(CLIENT_CONFIG), encoding="utf-8")
-        self.override = override_settings(MEDIA_ROOT=self.temp.name, GOOGLE_OAUTH_CLIENT_SECRETS_FILE=str(secrets))
+        key = Path(self.temp.name) / "service-account-test.json"
+        # Placeholder content only; the client factory is patched in these tests.
+        key.write_text(json.dumps({"type": "service_account", "client_email": SERVICE_EMAIL}), encoding="utf-8")
+        self.key_path = str(key)
+        self.override = override_settings(MEDIA_ROOT=self.temp.name, GOOGLE_SERVICE_ACCOUNT_FILE=self.key_path)
         self.override.enable()
         self.teacher = Account.objects.create_teacher(username="teacher", password="x")
         self.student = Account.objects.create_student(username="student", password="x")
         self.fake = FakeSheetsClient(sample_spreadsheet(spreadsheet_id=SHEET_ID))
-        patcher = patch("apps.guided_notes.views.google_auth.client_for_request", return_value=self.fake)
-        self.client_for_request = patcher.start()
-        self.addCleanup(patcher.stop)
+        if self.patch_client:
+            patcher = patch("apps.guided_notes.views.google_auth.get_client", return_value=self.fake)
+            self.get_client = patcher.start()
+            self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self.override.disable()
         self.temp.cleanup()
 
-    def connect(self):
-        self.client.force_login(self.teacher)
-        session = self.client.session
-        session[google_auth.CREDENTIALS_KEY] = "{}"
-        session.save()
-
 
 class ImportPageTests(GoogleSheetsViewTestCase):
     def test_not_configured_explains_setup(self):
         self.client.force_login(self.teacher)
-        with override_settings(GOOGLE_OAUTH_CLIENT_SECRETS_FILE=""):
+        with override_settings(GOOGLE_SERVICE_ACCOUNT_FILE=""):
             response = self.client.get(reverse("guided_notes:import_sheet"))
-        self.assertContains(response, "GOOGLE_OAUTH_CLIENT_SECRETS_FILE")
-        self.assertNotContains(response, 'name="spreadsheet_id"')
+        self.assertContains(response, "GOOGLE_SERVICE_ACCOUNT_FILE")
+        self.assertNotContains(response, 'name="sheet_url"')
 
-    def test_must_connect_before_importing(self):
+    def test_wrong_key_path_is_shown(self):
         self.client.force_login(self.teacher)
-        response = self.client.get(reverse("guided_notes:import_sheet"))
-        self.assertContains(response, reverse("guided_notes:google_connect"))
-        self.assertNotContains(response, 'name="spreadsheet_id"')
+        with override_settings(GOOGLE_SERVICE_ACCOUNT_FILE="C:/nowhere/key.json"):
+            response = self.client.get(reverse("guided_notes:import_sheet"))
+        self.assertContains(response, "C:/nowhere/key.json")
 
-    def test_connected_teacher_sees_drive_spreadsheets_without_pasting_links(self):
-        self.connect()
+    def test_teacher_pastes_a_link_without_signing_in_to_google(self):
+        self.client.force_login(self.teacher)
         page = self.client.get(reverse("guided_notes:import_sheet"))
-        self.assertContains(page, "Guided Notes")
-        self.assertContains(page, f'name="spreadsheet_id" value="{SHEET_ID}"')
-        self.assertContains(page, "2026-11-23")
-        self.assertNotContains(page, 'name="sheet_url"')
+        self.assertContains(page, 'name="sheet_url"')
+        self.assertContains(page, "知道連結的任何人")
+        self.assertNotContains(page, "連接 Google 帳號")
 
-    def test_search_filters_the_list(self):
-        self.connect()
-        page = self.client.get(reverse("guided_notes:import_sheet"), {"q": "nothing like this"})
-        self.assertEqual(self.fake.searches[-1], "nothing like this")
-        self.assertContains(page, "沒有名稱包含")
-        self.assertNotContains(page, 'name="spreadsheet_id"')
-
-    def test_import_reads_the_sheet_and_shows_mapping(self):
-        self.connect()
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
+    def test_import_reads_the_linked_sheet_and_shows_mapping(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("guided_notes:import_sheet"), {"sheet_url": SHEET_LINK})
         self.assertEqual(response.status_code, 302)
         import_id = response.url.rstrip("/").split("/")[-1]
         imported = load_import(import_id, owner=self.teacher)
@@ -98,166 +83,100 @@ class ImportPageTests(GoogleSheetsViewTestCase):
         self.assertTrue(OperationLog.objects.filter(operation="guided_notes_import",
                                                     details__spreadsheet_id=SHEET_ID).exists())
 
-    def test_view_only_spreadsheet_is_marked_and_refused_at_import(self):
+    def test_view_only_link_is_refused_with_sharing_instructions(self):
         self.fake.view_only.add(SHEET_ID)
-        self.connect()
-        page = self.client.get(reverse("guided_notes:import_sheet"))
-        self.assertContains(page, "僅可檢視")
-        self.assertNotContains(page, f'name="spreadsheet_id" value="{SHEET_ID}"')
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
-        self.assertContains(response, "建立副本")
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("guided_notes:import_sheet"), {"sheet_url": SHEET_LINK})
+        self.assertContains(response, "知道連結的任何人")
+        self.assertContains(response, "編輯者")
         self.assertFalse(OperationLog.objects.filter(operation="guided_notes_import").exists())
 
-    def test_invalid_or_missing_spreadsheet_shows_errors(self):
-        self.connect()
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": "notes.xlsx"})
-        self.assertContains(response, "請從你的 Google 雲端硬碟選擇一份試算表。")
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": "0" * 30})
+    def test_invalid_or_unknown_link_shows_errors(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("guided_notes:import_sheet"), {"sheet_url": "notes.xlsx"})
+        self.assertContains(response, "請貼上 Google Sheets 試算表的連結")
+        self.assertContains(response, 'value="notes.xlsx"')
+        response = self.client.post(reverse("guided_notes:import_sheet"),
+                                    {"sheet_url": f"https://docs.google.com/spreadsheets/d/{'0' * 30}/edit"})
         self.assertContains(response, "找不到這份試算表")
 
-    def test_expired_authorization_disconnects(self):
-        self.connect()
-        self.client_for_request.side_effect = GoogleNotConnected("請先連接 Google 帳號。")
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
-        self.assertContains(response, "請先連接 Google 帳號。")
-        self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
+    def test_invalid_service_account_is_reported(self):
+        self.get_client.side_effect = GoogleNotConfigured("Google 服務帳號的金鑰檔無法讀取或格式不正確。")
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("guided_notes:import_sheet"), {"sheet_url": SHEET_LINK})
+        self.assertContains(response, "金鑰檔無法讀取")
 
-    def test_students_cannot_use_google_pages(self):
+    def test_students_cannot_import(self):
         self.client.force_login(self.student)
-        for name in ["import_sheet", "google_connect", "google_callback"]:
-            self.assertEqual(self.client.get(reverse(f"guided_notes:{name}")).status_code, 403)
-        self.assertEqual(self.client.post(reverse("guided_notes:google_disconnect")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("guided_notes:import_sheet")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("guided_notes:import_sheet"),
+                                          {"sheet_url": SHEET_LINK}).status_code, 403)
+
+    def test_google_account_sign_in_routes_are_gone(self):
+        for name in ["google_connect", "google_callback", "google_disconnect"]:
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse(f"guided_notes:{name}")
 
 
-class GoogleOAuthTests(GoogleSheetsViewTestCase):
-    def test_connect_redirects_to_google_with_pkce_and_state(self):
-        self.client.force_login(self.teacher)
-        response = self.client.get(reverse("guided_notes:google_connect"), {"next": "/teacher/activities/"})
-        self.assertEqual(response.status_code, 302)
-        target = urlsplit(response.url)
-        query = parse_qs(target.query)
-        self.assertEqual(target.netloc, "accounts.google.com")
-        self.assertEqual(query["scope"], ["https://www.googleapis.com/auth/spreadsheets "
-                                          "https://www.googleapis.com/auth/drive.metadata.readonly"])
-        self.assertEqual(query["redirect_uri"], [CLIENT_CONFIG["web"]["redirect_uris"][0]])
-        self.assertEqual(query["access_type"], ["offline"])
-        self.assertIn("code_challenge", query)
-        session = self.client.session
-        self.assertEqual(session[google_auth.STATE_KEY], query["state"][0])
-        self.assertTrue(session[google_auth.VERIFIER_KEY])
-        self.assertEqual(session[google_auth.NEXT_KEY], "/teacher/activities/")
+class ServiceAccountTests(GoogleSheetsViewTestCase):
+    patch_client = False
 
-    def test_connect_ignores_offsite_next(self):
-        self.client.force_login(self.teacher)
-        self.client.get(reverse("guided_notes:google_connect"), {"next": "https://evil.example/"})
-        self.assertEqual(self.client.session[google_auth.NEXT_KEY], reverse("guided_notes:import_sheet"))
+    def test_reads_the_service_account_email(self):
+        self.assertTrue(google_auth.configured())
+        self.assertEqual(google_auth.service_account_email(), SERVICE_EMAIL)
 
-    def test_callback_with_wrong_state_is_rejected(self):
-        self.client.force_login(self.teacher)
-        self.client.get(reverse("guided_notes:google_connect"))
-        response = self.client.get(reverse("guided_notes:google_callback"), {"state": "forged", "code": "x"},
-                                   follow=True)
-        self.assertContains(response, "無法驗證 Google 登入")
-        self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
+    def test_client_uses_the_key_file_with_sheets_scopes(self):
+        with patch("google.oauth2.service_account.Credentials.from_service_account_file",
+                   return_value=object()) as load:
+            client = google_auth.get_client()
+        load.assert_called_once_with(self.key_path, scopes=SCOPES)
+        self.assertIsNotNone(client.session)
 
-    def test_callback_stores_credentials_in_session_only(self):
-        self.client.force_login(self.teacher)
-        self.client.get(reverse("guided_notes:google_connect"), {"next": "/teacher/activities/"})
-        state = self.client.session[google_auth.STATE_KEY]
-        verifier = self.client.session[google_auth.VERIFIER_KEY]
-
-        class FakeFlow:
-            code_verifier = None
-            oauth2session = type("Session", (), {"token": {"scope": google_auth.SCOPES}})()
-
-            def fetch_token(self, authorization_response):
-                assert "code=abc" in authorization_response
-                self.verifier_used = self.code_verifier
-
-            class credentials:  # noqa: N801 - mimics the google-auth attribute
-                @staticmethod
-                def to_json():
-                    return '{"token": "t", "refresh_token": "r"}'
-
-        flow = FakeFlow()
-        with patch("apps.guided_notes.google_auth.build_flow", return_value=flow) as build:
-            response = self.client.get(reverse("guided_notes:google_callback"), {"state": state, "code": "abc"})
-        build.assert_called_once_with(state=state)
-        self.assertEqual(flow.verifier_used, verifier)
-        self.assertRedirects(response, "/teacher/activities/", fetch_redirect_response=False)
-        stored = json.loads(self.client.session[google_auth.CREDENTIALS_KEY])
-        self.assertEqual(stored["refresh_token"], "r")
-        self.assertEqual(stored["scopes"], google_auth.SCOPES)
-        self.assertNotIn("refresh_token", response.cookies.output())
-
-    def test_partially_granted_access_is_not_stored(self):
-        self.client.force_login(self.teacher)
-        self.client.get(reverse("guided_notes:google_connect"))
-        state = self.client.session[google_auth.STATE_KEY]
-
-        class PartialFlow:
-            code_verifier = None
-            oauth2session = type("Session", (), {"token": {"scope": google_auth.SCOPES[:1]}})()
-
-            def fetch_token(self, authorization_response):
-                pass
-
-            class credentials:  # noqa: N801
-                @staticmethod
-                def to_json():
-                    return '{"token": "t", "refresh_token": "r"}'
-
-        with patch("apps.guided_notes.google_auth.build_flow", return_value=PartialFlow()):
-            response = self.client.get(reverse("guided_notes:google_callback"), {"state": state, "code": "abc"},
-                                       follow=True)
-        self.assertContains(response, "有權限沒有勾選")
-        self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
-
-    def test_credentials_from_before_drive_access_require_reconnect(self):
-        from django.test import RequestFactory
-
-        request = RequestFactory().get("/")
-        request.session = {google_auth.CREDENTIALS_KEY: json.dumps({
-            "token": "t", "refresh_token": "r", "client_id": "c", "client_secret": "s",
-            "token_uri": "https://oauth2.googleapis.com/token",
-            "scopes": ["https://www.googleapis.com/auth/spreadsheets"]})}
-        with self.assertRaisesMessage(GoogleNotConnected, "請重新連接 Google 帳號"):
-            real_client_for_request(request)
-
-    def test_disconnect_clears_credentials(self):
-        self.connect()
-        self.client.post(reverse("guided_notes:google_disconnect"))
-        self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
+    def test_missing_or_broken_key_is_a_clear_error(self):
+        with override_settings(GOOGLE_SERVICE_ACCOUNT_FILE=""):
+            with self.assertRaisesMessage(GoogleNotConfigured, "尚未設定 Google 服務帳號"):
+                google_auth.get_client()
+        with self.assertRaisesMessage(GoogleNotConfigured, "金鑰檔無法讀取"):
+            google_auth.get_client()  # The placeholder file has no private key.
 
 
 class ExportViewTests(GoogleSheetsViewTestCase):
     def setUp(self):
         super().setUp()
-        self.connect()
-        response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("guided_notes:import_sheet"), {"sheet_url": SHEET_LINK})
         self.imported = load_import(response.url.rstrip("/").split("/")[-1], owner=self.teacher)
-        team = Team.objects.create(name="Team A")
-        TeamMembership.objects.create(account=self.student, team=team)
+        fast, slow = Team.objects.create(name="Team A"), Team.objects.create(name="Team B")
+        TeamMembership.objects.create(account=self.student, team=fast)
         self.activity = Activity.objects.create(teacher=self.teacher, title="Export", state=Activity.State.ENDED,
                                                 guided_notes_import_id=self.imported.import_id)
+        now = timezone.now()
         for index, prompt in enumerate(self.imported.prompts):
             question = Question.objects.create(activity=self.activity, number=prompt.section_number,
                                                sub_item=prompt.sub_item or "", expected_answer="x")
             if index == 1:
-                continue  # Nobody answered question 2 correctly.
-            answer = Answer.objects.create(team=team, question=question, text=f"answer-{index}", is_correct=True)
-            AnswerTime.objects.create(answer=answer, submitted_at=timezone.now())
-            Score.objects.create(answer=answer, speed_rank=1, speed_points=3)
+                continue  # Nobody answered question 2.
+            # Team A is always faster; on question 1 it is wrong and Team B is right.
+            wrong = index == 0
+            first = Answer.objects.create(team=fast, question=question, text=f"fast-{index}", is_correct=not wrong)
+            AnswerTime.objects.create(answer=first, submitted_at=now)
+            Score.objects.create(answer=first, rank=None if wrong else 1, points=0 if wrong else 3)
+            second = Answer.objects.create(team=slow, question=question, text=f"slow-{index}", is_correct=True)
+            AnswerTime.objects.create(answer=second, submitted_at=now + timedelta(seconds=1))
+            Score.objects.create(answer=second, rank=1 if wrong else 2, points=3 if wrong else 2)
 
-    def test_writes_winning_answers_into_the_original_sheet(self):
+    def test_writes_the_fastest_answers_even_when_wrong(self):
         response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]), follow=True)
-        self.assertContains(response, "已將 5 個搶答成功的答案寫回")
-        self.assertContains(response, spreadsheet_url(SHEET_ID))
-        self.assertEqual(self.fake.cell(SHEET_ID, "學習單", "G5"), "answer-0")
+        self.assertContains(response, "已將 5 格「最快送出」的答案寫回")
+        self.assertEqual(self.fake.cell(SHEET_ID, "學習單", "G5"), "fast-0")  # Fastest, though wrong.
         self.assertIsNone(self.fake.cell(SHEET_ID, "學習單", "G7"))
-        self.assertEqual(self.fake.cell(SHEET_ID, "學習單", "G15"), "answer-5")
+        self.assertEqual(self.fake.cell(SHEET_ID, "學習單", "G15"), "fast-5")
         self.assertEqual(OperationLog.objects.filter(activity=self.activity,
                                                      operation="guided_notes_export").count(), 1)
+
+    def test_results_page_names_the_team_whose_answer_is_written(self):
+        response = self.client.get(reverse("results:activity_results", args=[self.activity.pk]))
+        self.assertContains(response, "寫回 Google Sheets 的答案：Team A")
 
     def test_second_export_reports_error_and_keeps_sheet(self):
         url = reverse("guided_notes:export_activity", args=[self.activity.pk])
@@ -269,10 +188,10 @@ class ExportViewTests(GoogleSheetsViewTestCase):
         self.assertEqual(failure.details["error_type"], "UnsafeAnswerTarget")
         self.assertIn("不是空白", failure.details["error"])
 
-    def test_export_requires_connected_google_account(self):
-        self.client_for_request.side_effect = GoogleNotConnected("請先連接 Google 帳號。")
+    def test_export_reports_missing_service_account(self):
+        self.get_client.side_effect = GoogleNotConfigured("尚未設定 Google 服務帳號。")
         response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]), follow=True)
-        self.assertContains(response, "請先連接 Google 帳號。")
+        self.assertContains(response, "尚未設定 Google 服務帳號")
         self.assertEqual(self.fake.writes, [])
         self.assertTrue(OperationLog.objects.filter(operation="guided_notes_export_failed",
-                                                    details__error_type="GoogleNotConnected").exists())
+                                                    details__error_type="GoogleNotConfigured").exists())
