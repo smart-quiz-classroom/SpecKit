@@ -78,7 +78,7 @@ Compare each answer with the Teacher-entered reference answer.
 A group unit is correct only when every sub-item is correct.
 Only correct submissions are ranked and earn points.
 No per-answer teacher confirmation is required.
-Answer-matching rules remain deferred.
+Matching: exact after trimming outer whitespace (D-030).
 end note
 Eval -> Results : Per-unit evaluation and scoring team (fastest correct)
 note over Results

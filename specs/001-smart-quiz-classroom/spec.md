@@ -2,7 +2,7 @@
 
 **Feature Branch**: `[001-smart-quiz-classroom]`
 **Created**: 2026-11-20
-**Status**: Draft; clarified decisions recorded, with remaining decisions deferred.
+**Status**: Implemented (2026-11-26). Decisions are recorded in `docs/decision-log.md`; the few items still open are listed under Unresolved Decisions.
 **Input**: User description: Create the first working local classroom quiz and buzzer system for teacher-managed, group-based activities, with Guided Notes import/export, synchronized submissions, and results.
 
 ## Clarifications
@@ -14,7 +14,7 @@
 - Q: Do incorrect answers participate in speed ranking? → A: No. Only correct submissions participate in speed ranking; incorrect answers receive no speed rank or speed points.
 - Q: What timestamp precision defines simultaneous submissions? → A: Submissions with the same server-side receipt timestamp at millisecond precision are simultaneous.
 - Q: How should Activity and Team data be represented while preserving the initial seven table categories? → A: Preserve all seven categories and add Activity and Team categories; explicitly model team membership as a relationship or separate table as needed.
-**Deferred**: Remaining decisions are listed in the Unresolved Decisions section. They were not inferred or approved.
+**Deferred**: Items still open are listed in the Unresolved Decisions section; behavior decided during implementation is recorded in Session 2026-11-26 below.
 
 ### Additional Confirmed Decisions (2026-11-20)
 
@@ -34,13 +34,22 @@ The TA clarified that "Guided Notes are stored as Google Sheets" means the syste
 - Q: How does the Teacher choose which spreadsheet to import? → A (updated 2026-11-26, D-027): By pasting its Google Sheets link. The Drive spreadsheet list and Google sign-in (D-020, D-018) are removed.
 - Q: Is local `.xlsx` upload kept? → A: No. Local `.xlsx` upload and `.xlsx` export are removed. The supplied `.xlsx` samples remain in the repository only as offline test fixtures that represent the two Google Sheets templates.
 
+### Session 2026-11-26 (behavior settled during implementation, D-030–D-033)
+
+- Q: How is a submission compared with the answer key? → A: Exact string match after trimming leading and trailing whitespace; letter case, inner spaces, and punctuation must match. Accepted variants are not supported (D-030).
+- Q: What are the activity states? → A: `preparing` → `started` → `ended`, one way only, controlled by the owning Teacher. Every change increments `state_version`, which clients poll (D-021, D-031).
+- Q: What happens to a submission that arrives when the Teacher ends the activity? → A: The server checks the activity state when it receives the submission; a submission received after the state is `ended` is rejected and logged as `answer_rejected` (D-031).
+- Q: How do clients synchronize and recover after a disconnect? → A: Short polling of the state endpoint (Teacher monitor and Student activity list every 500 ms, Student answer sheet every 1 s). A reconnected or reloaded page reads the current state from the server, so no separate recovery step is needed (D-032).
+- Q: Where do clients run? → A: On the same local machine as the Django server; a LAN or public server is not required by the assignment (D-032).
+- Q: Can a Teacher create other Teacher accounts? → A: No. The Teacher account is created with `createsuperuser`; Teachers create Student accounts and Teams (D-033).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Run a synchronized group quiz (Priority: P1)
 
 A Teacher imports Guided Notes, creates and manages a quiz activity, and starts it. Students join as groups, see every blank of the activity at once, and submit one answer per group for each answer unit (a single question or a whole group question). All participants receive synchronized activity states. A Teacher can end the activity and view results.
 **Why this priority**: This is the central classroom activity that replaces manual buzzer play.
-**Independent Test**: Run one activity with a Teacher and at least two student groups. Verify start/current-question/end states, one submission per group per question, authoritative submission timestamps, hidden peer submissions before the end, and post-end results.
+**Independent Test**: Run one activity with a Teacher and at least two student groups. Verify preparing/started/ended states with every answer unit open while started, one submission per group per answer unit, authoritative submission timestamps, hidden peer submissions before the end, and post-end results.
 **Acceptance Scenarios**:
 1. **Given** a Teacher has prepared an activity and entered its answer key, **When** the Teacher starts it, **Then** the activity state is synchronized for all users and every answer unit becomes available to Students at once.
 2. **Given** a question is active, **When** a group submits an answer, **Then** the system records the group's answer and its server-side receipt timestamp.
@@ -80,9 +89,9 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - A group attempts a duplicate submission for the same question.
 - Multiple correct submissions have the same server-side receipt timestamp at millisecond precision.
 - A submission is received at the same time the Teacher ends the activity.
-- Users have different views of the activity state or current question.
+- Users have different views of the activity state (for example after a reload or lost connection); every client re-reads the state from the server.
 - A group submits an incorrect answer; it is evaluated for correctness but does not participate in speed ranking.
-- A submission cannot be compared to the Teacher-entered answer key under the eventual answer-matching rules; answer normalization and accepted variants remain unresolved.
+- A submission differs from the Teacher-entered answer key only in leading or trailing whitespace; it is treated as correct (D-030).
 - A Guided Notes file has a different layout, missing expected content, or a different number of populated question entries.
 - The group-and-single template contains two numbered sections with paired prompt regions and full-width sub-item markers, plus two single-prompt sections.
 - An exported answer's corresponding target cell is already nonblank or the merged answer region differs from the supplied sample.
@@ -98,13 +107,13 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 
 - **FR-001**: The system MUST provide Teacher and Student roles.
 - **FR-002**: The system MUST allow a Teacher to import Guided Notes directly from an online Google Sheets spreadsheet by pasting its link, through the Google Sheets API, based on the supplied single-question and group-question plus single-question templates. The Teacher does not sign in to Google. Local `.xlsx` upload is not supported.
-- **FR-003**: The system MUST retain all populated prompt regions and keep the imported question count consistent with the source's logical question units. It MAY omit question text; importing question text is not mandatory. For the group-and-single sample, the source has six prompt regions across four numbered sections; how those units become quiz questions remains deferred.
+- **FR-003**: The system MUST retain all populated prompt regions and keep the imported question count consistent with the source's logical question units. It MAY omit question text; importing question text is not mandatory. For the group-and-single sample, the source has six prompt regions across four numbered sections, played as four answer units (D-022).
 - **FR-004**: The system MUST allow a Teacher to create and manage quiz activities, start them, and end them.
 - **FR-005**: The system MUST allow Students to take part in an activity as their Teacher-assigned team. When the Teacher starts the activity, every answer unit MUST be shown to Students at once as fillable blanks, and Students MAY answer the units in any order until the Teacher ends the activity (D-021).
 - **FR-006**: The system MUST accept one submission per team per answer unit. An answer unit is a single question, or all sub-items of one numbered group question (題組). A team cannot resubmit a unit, including after an incorrect first answer or a client retry after the server accepted it (D-022).
 - **FR-007**: For each accepted answer, the system MUST record the server-side receipt timestamp at millisecond precision. The server-side receipt time is authoritative.
 - **FR-008**: The system MUST process, evaluate, and rank each answer unit separately. The unit's scoring team is the fastest team among those whose submission is correct; when a faster submission is wrong, the fastest correct submission scores instead (D-023).
-- **FR-009**: The Teacher MUST enter an expected answer for each question during preparation and before the activity starts. Correctness MUST be checked automatically per question against that answer; per-answer Teacher confirmation is not required. A valid answer for fastest-answer selection is the team's first non-duplicate submission received while the quiz and question are open that matches the Teacher-entered answer key. Only valid answers participate in speed ranking. Answer normalization and accepted variants remain deferred.
+- **FR-009**: The Teacher MUST enter an expected answer for each question during preparation and before the activity starts. Correctness MUST be checked automatically per question against that answer; per-answer Teacher confirmation is not required. A valid answer for fastest-answer selection is the team's first non-duplicate submission received while the quiz and question are open that matches the Teacher-entered answer key. Only valid answers participate in speed ranking. Comparison trims leading and trailing whitespace and otherwise requires an exact match; accepted variants are not supported (D-030).
 - **FR-010**: The system MUST synchronize the activity state for all users in an activity, and MUST show every member of a team which answer units their team has already submitted.
 - **FR-011**: Before an activity ends, the system MUST prevent Students from viewing other groups' submissions. A Teacher MUST be able to monitor submissions during the activity.
 - **FR-012**: After an activity ends, Students MUST be able to view results. Teachers MUST be able to view results and rankings.
@@ -117,7 +126,7 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-019**: The system MUST preserve the seven initially agreed logical table categories: `Account`, `Score`, `AnswerTime`, `Question`, `Answer`, `AccountPermission`, and `OperationLog`.
 - **FR-020**: The system MUST add logical `Activity` and `Team` categories to represent activity management and group participation while preserving the initial seven categories.
 - **FR-021**: The system MUST explicitly model the relationship between accounts and teams. Each Student MUST belong to exactly one globally stable Team. A separate `TeamMembership` entity MUST represent this relationship; Teachers assign Students to teams.
-- **FR-022**: The data model MUST represent the relationship between activities and their questions. This specification does not define whether a separate association table is required.
+- **FR-022**: The data model MUST represent the relationship between activities and their questions. Each `Question` belongs to one `Activity` through a direct foreign key; no separate association table is used (D-013).
 - **FR-023**: The system MUST retain every populated prompt region in the supplied Guided Notes and preserve its displayed section number and optional sub-item marker. Sub-items that share one displayed number form one group answer unit: they MUST be submitted together with every blank filled, share one receipt time, and count as correct only when every sub-item is correct (D-022).
 - **FR-024**: When exporting, the system MUST change only the corresponding blank answer cells of the original spreadsheet; worksheet names, Unicode text, existing values and markers, merged ranges, formatting, row heights, column widths, and spacer rows MUST remain unchanged. Before writing, the system MUST read the spreadsheet again and write nothing if its layout no longer matches the import or if any answer cell is no longer blank.
 - **FR-025**: The system MUST access Google Sheets with a server-side service account (D-027). The service account key MUST NOT be stored in source code, documentation, or the repository and MUST NOT be sent to the browser; its path is configured by `GOOGLE_SERVICE_ACCOUNT_FILE`. The requested scopes MUST be limited to editing spreadsheets and read-only Drive file metadata (used to refuse a view-only link before an activity is played). Teachers do not sign in to Google, and Students never access Google Sheets.
@@ -136,7 +145,7 @@ Inspection findings relevant to the specification:
 - A displayed section number alone is not a unique identifier for every populated prompt region in the group-and-single template. Retain the section number and its sub-item marker where present; do not overwrite the marker when exporting an answer.
 - For the supplied layouts, an exported answer MUST be written into the corresponding blank answer cell: the separate blank cell adjacent to a `（1）`/`（2）` marker for a grouped sub-item, or the blank merged answer area for a single prompt. Export MUST preserve the worksheet name, text, markers, merged ranges, styles, row heights, column widths, and spacer rows; only the intended blank answer cells in the spreadsheet may change.
 - The MVP reads the Google Sheets spreadsheet's cell values and merged ranges through the Google Sheets API and applies the same structural analysis; it writes answers back to the same spreadsheet.
-- The group-and-single sample clearly contains six populated prompt regions in four numbered sections, but it does not establish whether each pair of sub-items is presented as two separately played questions or as one grouped quiz question. The activity question count and evaluation unit remain unresolved.
+- The group-and-single sample contains six populated prompt regions in four numbered sections. Sub-items that share one displayed number form one group answer unit (D-022), so this sample is played as four answer units: two groups of two blanks and two single questions.
 - For import/export analysis, distinguish a **numbered section** (the displayed question number), a **prompt region** (one populated question-text region, optionally accompanied by a sub-item marker), and an **answer target** (the blank cell or merged range associated with that prompt). These are source-layout concepts and do not by themselves add database tables.
 
 ### Initial Data Categories and Approved Feature 001 Structure
@@ -147,28 +156,25 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 
 - **Account**: Custom Django-authenticated identity for Teacher or Student.
 - **AccountPermission**: Separate Teacher/Student role record for an Account.
-- **Activity**: Teacher-owned quiz activity; lifecycle behavior remains deferred.
+- **Activity**: Teacher-owned quiz activity with states `preparing`, `started`, and `ended` and a `state_version` for polling (D-031).
 - **Team**: Stable group identity.
 - **TeamMembership**: One Student-to-Team membership, globally stable across activities.
 - **Question**: Belongs to one Activity and holds its displayed number, optional sub-item, prompt, and Teacher-entered answer key.
 - **Answer**: A Team's response to a Question, unique per Team/Question.
 - **AnswerTime**: Separate server receipt timestamp associated one-to-one with Answer.
 - **Score**: Rank among correct submissions and combined points (3 / 2 / 1 for ranks 1 / 2 / 3, otherwise 0) associated with Answer.
-- **OperationLog**: Record of an operation and its actor/time; event details remain open.
+- **OperationLog**: Record of an operation, its actor, activity, time, and JSON details. Logged operations: team and Student setup, Guided Notes import and export (including failures), activity creation, start and end, and accepted or rejected answers.
 
 ### Unresolved Decisions
 
-- Answer normalization and accepted variants for correctness comparison.
-- Activity lifecycle (resolved: all units open at once, D-021), submission-at-end ordering, state recovery, client network scope, and synchronization target.
-- Whether Teachers may create other Teacher accounts. The initial local Teacher is bootstrapped with Django `createsuperuser`; creating additional Teachers through the Teacher interface is not included.
-- Activity, Question, Answer, AnswerTime, Score, and OperationLog details that depend on the decisions above.
-- Teacher monitoring/result fields and generated workbook-copy naming/retention.
+- Retention of activity data and operation logs is not specified; data stays in the local SQLite database until removed by hand.
+- No numeric target for concurrent devices or synchronization delay is specified; the polling intervals in D-032 were checked in manual classroom simulation only.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Both supplied workbooks retain all six populated prompt regions; the single-question template has six numbered entries, while the group-and-single template has six prompts across four numbered sections. Quiz-question grouping follows the team-approved interpretation.
+- **SC-001**: Both supplied workbooks retain all six populated prompt regions; the single-question template has six numbered entries, while the group-and-single template has six prompts across four numbered sections. The group-and-single template is played as four answer units (D-022).
 - **SC-002**: In every tested question, a group has at most one accepted submission; each accepted submission has one recorded server-side receipt timestamp.
 - **SC-003**: In every tested activity state transition, all participating users are shown the same activity state, and every Student sees all answer units while the activity is started.
 - **SC-004**: In every pre-end visibility scenario, no Student can view another group's submission, while the Teacher can monitor submissions.
@@ -179,12 +185,12 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 
 ## Assumptions
 
-- The two supplied Google Sheets templates are the concrete examples of the Guided Notes layouts; Teachers keep their Guided Notes in Google Sheets in an account they can sign in with.
-- Displayed section numbers identify single-prompt sections. In the group-and-single sample, a section number together with its `（1）`/`（2）` sub-item marker distinguishes the two prompt regions; whether these are separate quiz questions or one grouped question remains deferred.
-- The local classroom deployment boundary does not by itself specify whether the application must operate without internet access. No offline guarantee is added here.
-- No answer normalization, correctness-ranking tie/order, cross-question aggregation, or physical database schema is assumed beyond the decisions explicitly recorded above.
+- The two supplied Google Sheets templates are the concrete examples of the Guided Notes layouts; Teachers keep their Guided Notes in Google Sheets and can set a spreadsheet's general access to "Anyone with the link: Editor" (or share it with the service account).
+- Displayed section numbers identify single-prompt sections. In the group-and-single sample, a section number together with its `（1）`/`（2）` sub-item marker distinguishes the two prompt regions; the sub-items of one number form one group answer unit (D-022).
+- The application runs locally, but Guided Notes import and export need internet access to reach the Google Sheets and Drive APIs. Running an activity does not.
+- Answer matching (D-030), ranking and ties (D-028), and the schema (D-013) follow the decisions recorded above; a team's activity total is the sum of its points over all answer units.
 - Analytics and unrelated optional features are outside MVP scope.
 
 ## Scope Boundary
 
-The MVP covers Teacher and Student roles, group-based quiz activities, synchronized activity states, per-question submissions and evaluation, teacher monitoring, post-activity results and rankings, and Guided Notes import from, and winning-answer export back into, the Teacher's Google Sheets for the two supplied layouts. Optional analytics and unrelated functionality are excluded. Remaining deferred decisions gate the dependent features; Feature 001 account/team schema direction is approved and implemented.
+The MVP covers Teacher and Student roles, group-based quiz activities, synchronized activity states, per-question submissions and evaluation, teacher monitoring, post-activity results and rankings, and Guided Notes import from, and export of the fastest answers back into, the Teacher's Google Sheets for the two supplied layouts. Optional analytics and unrelated functionality are excluded. All five features are implemented; the remaining open items are listed under Unresolved Decisions.

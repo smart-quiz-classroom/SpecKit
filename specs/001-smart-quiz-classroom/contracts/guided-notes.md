@@ -30,9 +30,9 @@ ranges, styles, row heights, column widths, and spacer rows.
   blank answer cell.
 - The other two sections each have one prompt and one blank merged answer
   region.
-- Whether each pair is one grouped quiz question or two separately played
-  questions remains unresolved. The importer must retain all six prompt regions
-  without deciding that product behavior.
+- The importer retains all six prompt regions. Sub-items that share one
+  displayed number form one group answer unit that is submitted and scored as
+  a whole (D-022).
 
 ## Import Mapping
 
@@ -62,14 +62,15 @@ ranges, styles, row heights, column widths, and spacer rows.
 
 ## Adapter
 
-1. Authorization: the Teacher signs in with Google (OAuth 2.0 web server flow
-   with PKCE, scopes `https://www.googleapis.com/auth/spreadsheets` and
-   `https://www.googleapis.com/auth/drive.metadata.readonly`). Credentials stay
-   in the Teacher's server-side session.
-1. Choose: `GET drive/v3/files` with
-   `q=mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
-   (plus an optional escaped `name contains` filter), newest first; the
-   Teacher picks one spreadsheet.
+1. Authorization: the server uses a service account whose key file path comes
+   from `GOOGLE_SERVICE_ACCOUNT_FILE` (D-027). Scopes are
+   `https://www.googleapis.com/auth/spreadsheets` and
+   `https://www.googleapis.com/auth/drive.metadata.readonly`. The Teacher does
+   not sign in to Google; the key never reaches the browser or the repository.
+1. Choose: the Teacher pastes the spreadsheet link (or ID). The spreadsheet's
+   general access is "Anyone with the link: Editor", or it is shared with the
+   service account's address. Before importing, `GET drive/v3/files/{id}` with
+   `fields=name,capabilities(canEdit)` refuses a view-only spreadsheet.
 2. Read: `GET spreadsheets/{id}?includeGridData=true` with fields limited to
    sheet titles, hidden flags, merges, and cell `effectiveValue`.
 3. Analyze: rebuild values and merges as an in-memory `openpyxl` workbook and

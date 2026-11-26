@@ -71,9 +71,9 @@ PromptEntry .. Question : import mapping
 
 note right of Question
 Teacher enters the reference answer during
-activity preparation. Current matching rule:
-exact match after trimming outer whitespace
-(normalization and variants remain deferred).
+activity preparation. Matching rule (D-030):
+exact match after trimming outer whitespace;
+no accepted variants.
 end note
 
 note right of Answer
@@ -120,9 +120,8 @@ end note
 note bottom
 Feature 001 approves a separate AccountPermission role record,
 TeamMembership, Django auth/session support tables, and the
-direct Activity-to-Question relationship. Later-feature fields
-and behavior remain gated by unresolved decisions.
-Answer matching rules remain deferred.
+direct Activity-to-Question relationship. Later features
+follow decisions D-021 to D-033 in docs/decision-log.md.
 end note
 @enduml
 

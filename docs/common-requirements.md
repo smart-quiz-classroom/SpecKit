@@ -11,10 +11,10 @@ separately. Do not infer rules from an unresolved question.
   activities, monitor submissions/results, and export the fastest group answers
   into the blank answer cells of the original Guided Notes spreadsheet on
   Google Sheets.
-- Students join activities as groups, view the current question, and submit
-  answers as groups.
+- Students take part as their Teacher-assigned team, see every answer unit
+  while the activity is started (D-021), and submit answers as groups.
 - Before an activity ends, Students cannot see other groups' submissions.
-- Activity state and the current question are synchronized for participants.
+- Activity state is synchronized for all participants by polling (D-032).
 - The fastest valid group answer is selected. A valid answer is the team's
   first non-duplicate submission received while the quiz/question is open that
   matches the Teacher-entered answer key.
@@ -44,6 +44,21 @@ separately. Do not infer rules from an unresolved question.
   confirmed example is ranks 1, 1, 3, earning 3, 3, 1 points (there is no second
   place); two teams tied for third both earn 1 point.
 - Correctness is evaluated separately for each question.
+- A team's activity total is the sum of its points over all answer units.
+
+### Settled during implementation (2026-11-26)
+
+- Answer matching: exact match after trimming leading and trailing whitespace;
+  no accepted variants (D-030).
+- Group questions: sub-items sharing one displayed number form one answer unit,
+  submitted whole and correct only when every sub-item is correct (D-022).
+- Activity lifecycle: `preparing` → `started` → `ended`; all answer units open
+  at once; a submission received after the end is rejected (D-021, D-031).
+- Clients run on the same local machine; Teacher monitor and Student activity
+  list poll every 500 ms, the answer sheet every 1 s; a reloaded page reads the
+  current state from the server (D-032).
+- Teachers cannot create other Teacher accounts; the Teacher is created with
+  `createsuperuser` (D-033).
 
 ### Initially agreed database categories
 
@@ -75,19 +90,8 @@ The seven initial logical categories are preserved:
 
 ## 4. Unresolved Questions
 
-- What exact answer normalization and accepted-variant rules are used when
-  comparing a submission with the answer key?
-- How are groups ordered and ties handled in the correctness ranking?
-- How, if at all, are per-question speed and correctness scores aggregated
-  across an activity?
-- In the grouped Guided Notes sample, are paired sub-items separate quiz
-  questions or one grouped question, and what is the one-submission unit?
-- What activity states/transitions, question advancement, end/submission race,
-  and disconnect-recovery behavior are required?
-- What are the physical fields, keys, constraints, cardinalities, membership
-  representation, and activity-question representation? Are Django support
-  tables accepted alongside the logical categories?
-- What details must appear in Teacher monitoring and result views?
-- What naming and retention policy applies to generated workbook copies?
+- Retention of activity data and operation logs.
+- A numeric target for concurrent devices and synchronization delay.
 
-These questions remain open; they are not additional requirements.
+Every other question previously listed here is answered in section 2 or in
+`docs/decision-log.md`.

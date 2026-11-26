@@ -1,8 +1,7 @@
 # Browser Interface Contracts
 
-These are proposed same-origin browser contracts for the modular monolith, not
-implemented routes. The route paths are illustrative; the user-visible rules
-and permission boundaries are the contract.
+These are the implemented same-origin browser contracts of the modular
+monolith. Routes are defined in `smart_quiz/urls.py` and `apps/*/urls.py`.
 
 ## Authentication and Request Protection
 
@@ -12,33 +11,40 @@ and permission boundaries are the contract.
 - Keep Django CSRF protection enabled. HTML forms include the CSRF token;
   vanilla JavaScript POST requests send the CSRF header.
 - The server derives the submitting team from the authenticated account's
-  activity membership. A Student cannot choose another team's identity in the
+  Team membership. A Student cannot choose another team's identity in the
   request body.
 
-## Proposed Endpoints
+## Endpoints
 
 | Method / route | Role | Contract |
 | --- | --- | --- |
-| `GET /teacher/activities/` | Teacher | Lists activities the Teacher may manage. |
-| `POST /teacher/activities/` | Teacher | Creates an activity from an imported Guided Notes source. |
+| `GET /manage/teacher/` | Teacher | Teacher dashboard: Teams, Student accounts, and Team assignment. |
+| `POST /manage/teacher/teams/new/`, `/manage/teacher/students/new/`, `/manage/teacher/assign-team/` | Teacher | Create a Team, create a Student account, assign a Student to a Team. |
+| `GET /manage/student/` | Student | Student dashboard with the Student's Team. |
+| `GET /teacher/activities/` | Teacher | Lists the Teacher's own activities. |
+| `POST /teacher/activities/` | Teacher | Creates an activity from an imported Guided Notes source, with an answer key for each blank. |
 | `POST /teacher/activities/{activity_id}/start/` | Teacher | Starts an eligible activity and publishes the active state. |
 | `POST /teacher/activities/{activity_id}/end/` | Teacher | Ends the activity and unlocks the approved result view. |
+| `GET /teacher/activities/{activity_id}/monitor/` | Owning Teacher | Live monitor page: answer unit × team grid. |
+| `GET /activities/` | Student | Lists activities with links to answer or view results, updated by polling. |
+| `GET /activities/{activity_id}/answer/` | Student | Answer sheet with every blank of every unit while the activity is started. |
 | `GET /activities/{activity_id}/state/` | Teacher or Student | Returns the caller-safe activity state snapshot for polling (number of open answer units and, for a Student, only their own team's submitted units). |
 | `GET /teacher/activities/{activity_id}/submissions/` | Teacher | Returns, per answer unit, every team's answers, correctness, receipt time, rank, points, and the current scorer (fastest correct team). |
 | `POST /activities/{activity_id}/answers/` | Student | Accepts one answer unit (a single blank or a whole group) for the caller's team while the activity is started. |
-| `GET /activities/{activity_id}/results/` | Teacher or Student after end | Returns results according to the approved visibility and ranking rules. |
+| `GET /activities/{activity_id}/results/` | Teacher or Student after end | Owning Teacher: every team's answers, correctness, receipt time, rank, points, totals, the team whose answers are exported, and the operation log. Student: results only after the activity has ended. |
 | `GET /manage/guided-notes/` | Teacher | Shows the link form and the sharing instructions ("Anyone with the link: Editor"); explains setup if `GOOGLE_SERVICE_ACCOUNT_FILE` is missing. |
 | `POST /manage/guided-notes/` | Teacher | Form field `sheet_url` (a Google Sheets link or ID). Refuses a view-only spreadsheet, reads it through the Sheets API with the service account, and records its prompt/answer-cell mapping. |
+| `GET /manage/guided-notes/{import_id}/` | Teacher | Shows the detected prompts and answer cells of one import. |
 | `POST /manage/guided-notes/activities/{activity_id}/export/` | Owning Teacher, after end | Writes each answer unit's fastest answers, correct or not (for a group, all sub-answers of the fastest team) into its blank answer cell in the original spreadsheet, then redirects to the activity list with a message. Writes nothing if the layout changed or a target is not blank. |
 
 ## State Poll Response
 
-Proposed fields:
+Fields:
 
 ```json
 {
   "activity_id": "<id>",
-  "state": "<approved state>",
+  "state": "preparing | started | ended",
   "state_version": "<monotonic version or update timestamp>",
   "unit_count": "<number of answer units, all open while started>",
   "own_submissions": {
@@ -49,13 +55,12 @@ Proposed fields:
 
 Before activity end, this response MUST NOT include another team's answer,
 submission timestamp, correctness, rank, or score. Teacher monitoring is a
-separate Teacher-authorized response. A proposed starting poll interval is 500
-ms; the final interval and acceptable propagation delay require classroom
-validation.
+separate Teacher-authorized response. The Teacher monitor and Student
+activity list poll every 500 ms and the Student answer sheet every 1 s (D-032).
 
 ## Answer Submission Contract
 
-Proposed request body:
+Request body (form-encoded):
 
 ```json
 {
@@ -74,15 +79,16 @@ time and it counts as correct only when every sub-item is correct.
 
 Expected response behavior:
 
-- Accepted submission: success status with its own submission receipt/status.
-- Duplicate group/question submission: `409 Conflict`; keep the original
-  answer.
-- Inactive activity or unknown/ineligible question: conflict or validation
-  response with a clear user-safe error.
-- Unauthorized role or out-of-scope activity: `403` or non-disclosing `404`,
-  according to the approved account security policy.
-- SQLite lock: meaningful retryable service error; never acknowledge an answer
-  that was not committed.
+Responses to a JSON client (`Accept: application/json`):
 
-Exact JSON names and status codes are proposed and can be finalized during
-implementation planning after the team approves the product gates.
+- Accepted submission: `200` with `{"accepted": true, "submitted_at": "<ISO time>"}`.
+- Duplicate team/unit submission: `409` with `{"error": "..."}`; the original
+  answer is kept.
+- Activity not started or already ended, unknown unit, incomplete group, or
+  blank answer: `400` with `{"error": "..."}`.
+- Not a Student, or no Team assigned: `403`.
+- SQLite lock: `400` asking the Student to submit again; an answer that was
+  not committed is never acknowledged.
+
+A browser form submission is redirected back to the answer sheet with the same
+message shown as a success or error notice.
