@@ -247,7 +247,7 @@ class ExportViewTests(GoogleSheetsViewTestCase):
                 continue  # Nobody answered question 2 correctly.
             answer = Answer.objects.create(team=team, question=question, text=f"answer-{index}", is_correct=True)
             AnswerTime.objects.create(answer=answer, submitted_at=timezone.now())
-            Score.objects.create(answer=answer, rank=1, points=1)
+            Score.objects.create(answer=answer, speed_rank=1, speed_points=3)
 
     def test_writes_winning_answers_into_the_original_sheet(self):
         response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]), follow=True)

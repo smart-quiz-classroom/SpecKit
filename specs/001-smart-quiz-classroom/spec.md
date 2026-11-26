@@ -10,7 +10,7 @@
 ### Session 2026-11-20
 
 - Q: How does the system obtain correct reference answers without teacher confirmation? → A: The Teacher enters the answer key during activity preparation; the system evaluates submissions automatically.
-- Q: How are speed and correctness scores calculated separately? → A (superseded 2026-11-25, D-025): For each answer unit, only correct submissions are ordered by server receipt time; the fastest correct team (or every team tied in that same millisecond) scores 1 point and every other team scores 0. There are no separate speed and correctness scores and no 3/2/1 rank points (decision log D-025, superseding D-001/D-002).
+- Q: How are speed and correctness scores calculated separately? → A: Apply 3, 2, and 1 rank points separately to both the speed ranking and the correctness ranking for each question. (A single-winner rule, D-025, was tried on 2026-11-25 and reverted by D-026 on 2026-11-26.)
 - Q: Do incorrect answers participate in speed ranking? → A: No. Only correct submissions participate in speed ranking; incorrect answers receive no speed rank or speed points.
 - Q: What timestamp precision defines simultaneous submissions? → A: Submissions with the same server-side receipt timestamp at millisecond precision are simultaneous.
 - Q: How should Activity and Team data be represented while preserving the initial seven table categories? → A: Preserve all seven categories and add Activity and Team categories; explicitly model team membership as a relationship or separate table as needed.
@@ -65,12 +65,12 @@ A Teacher connects their Google account, chooses a Guided Notes spreadsheet from
 
 ### User Story 3 - Monitor submissions and review results (Priority: P2)
 
-A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, the order of correct submissions, and the scoring team after ending the activity.
+A Teacher monitors group submissions while an activity is active, then reviews per-question correctness, speed and correctness scores, and rankings after ending the activity.
 **Why this priority**: Teachers need visibility during play and a clear account of the outcome after play.
 **Independent Test**: Run an activity with multiple groups and questions. Verify that the Teacher can monitor submissions while Students cannot see peer submissions, and that results are evaluated per question after the activity ends.
 **Acceptance Scenarios**:
 1. **Given** an activity is active, **When** groups submit answers, **Then** the Teacher can monitor those submissions.
-2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show, for each question, every team's correctness, the order of correct submissions, the scoring team, and each team's point total.
+2. **Given** an activity has ended, **When** the Teacher views results, **Then** results show separate speed and correctness rankings and score totals for each question.
 3. **Given** multiple correct valid answers have the same millisecond receipt timestamp, **When** the system determines their speed ranking, **Then** they share rank 1, the next rank is skipped, and ranks 1, 1, 3 receive 3, 3, 1 points.
 
 ---
@@ -109,9 +109,9 @@ A Teacher monitors group submissions while an activity is active, then reviews p
 - **FR-010**: The system MUST synchronize the activity state for all users in an activity, and MUST show every member of a team which answer units their team has already submitted.
 - **FR-011**: Before an activity ends, the system MUST prevent Students from viewing other groups' submissions. A Teacher MUST be able to monitor submissions during the activity.
 - **FR-012**: After an activity ends, Students MUST be able to view results. Teachers MUST be able to view results and rankings.
-- **FR-013**: For each answer unit, the system MUST calculate and store the order of correct submissions and each team's points.
-- **FR-014**: For each answer unit, only correct submissions are ordered by server receipt time; the fastest correct team (or every team tied in that same millisecond) scores 1 point and every other team scores 0. There are no separate speed and correctness scores and no 3/2/1 rank points (decision log D-025, superseding D-001/D-002).
-- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same rank and the next rank MUST be skipped (ranks 1, 1, 3); every team sharing rank 1 scores the point.
+- **FR-013**: For each question, the system MUST calculate and store separate speed and correctness rankings and score totals.
+- **FR-014**: For each question, the system MUST calculate and store speed and correctness points separately. Rank positions receive 3 points for first, 2 for second, and 1 for third in each ranking. For simultaneous correct speed-ranked answers, each team sharing first place receives 3 points and the next rank is skipped. Other correctness-ranking tie behavior remains unresolved.
+- **FR-015**: Correct valid submissions with the same server receipt millisecond MUST share the same speed rank and the next rank MUST be skipped. The confirmed example is ranks 1, 1, 3; the resulting points are 3, 3, and 1. This rule does not define ties in the correctness ranking.
 - **FR-016**: The system MUST check correctness separately for each question. Teacher confirmation of answer correctness is not required.
 - **FR-017**: For the supplied single-question layout, the system MUST write each winning answer into its corresponding blank merged answer area. For the group-and-single layout, it MUST write a sub-item answer into the blank cell adjacent to its existing `（1）` or `（2）`, or into the blank merged answer area for a single prompt. The system MUST write these answers directly into the original Google Sheets spreadsheet through the Google Sheets API, as plain text that is never evaluated as a formula.
 - **FR-018**: The system MUST identify question and answer areas from worksheet labels, merged-range relationships, section numbers, sub-item markers, and their relative positions; it MUST NOT rely on fixed cell coordinates.
@@ -154,7 +154,7 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 - **Question**: Belongs to one Activity and holds its displayed number, optional sub-item, prompt, and Teacher-entered answer key.
 - **Answer**: A Team's response to a Question, unique per Team/Question.
 - **AnswerTime**: Separate server receipt timestamp associated one-to-one with Answer.
-- **Score**: Rank among correct submissions and points (1 for the unit winner, otherwise 0) associated with Answer.
+- **Score**: Separate speed and correctness rank/point values associated with Answer.
 - **OperationLog**: Record of an operation and its actor/time; event details remain open.
 
 ### Unresolved Decisions
@@ -175,7 +175,7 @@ The seven team-confirmed logical categories MUST be preserved: `Account`, `Score
 - **SC-003**: In every tested activity state transition, all participating users are shown the same activity state, and every Student sees all answer units while the activity is started.
 - **SC-004**: In every pre-end visibility scenario, no Student can view another group's submission, while the Teacher can monitor submissions.
 - **SC-005**: For each question, correctness is evaluated against the Teacher-entered answer key, and only correct submissions participate in speed ranking.
-- **SC-006**: For each answer unit exactly the fastest correct team(s) score 1 point; a faster wrong answer never scores; per-team totals are reproducible from recorded submissions.
+- **SC-006**: For each question, speed and correctness rankings award 3/2/1 points independently; separate score totals are reproducible from recorded submissions. The confirmed simultaneous-correct speed tie awards 3, 3, and 1 points for ranks 1, 1, 3. Other correctness-ranking ties and cross-question aggregation remain deferred.
 - **SC-007**: Exported winning answers occupy the adjacent blank cell for each marked grouped sub-item or the blank merged answer area for each single prompt. No other cell of the spreadsheet changes; worksheet name, text, markers, merges, formatting, row/column dimensions, and spacer rows are preserved.
 - **SC-008**: A Teacher can complete the MVP flow of importing notes, preparing and running an activity, monitoring submissions, ending the activity, reviewing results, and exporting winning answers without using a manual buzzer.
 

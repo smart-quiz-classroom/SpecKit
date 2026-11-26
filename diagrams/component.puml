@@ -79,9 +79,11 @@ do not receive speed rank or speed points.
 end note
 
 note bottom of Results
-For each question or group, only correct answers are ranked
-by server receipt time; the fastest correct team scores 1 point.
-Correct answers received in the same millisecond share rank 1.
+Speed and correctness rankings receive separate
+3 / 2 / 1 rank points for each question.
+Correct valid answers received in the same millisecond share rank;
+example ranks 1, 1, 3 receive 3, 3, 1 points.
+Correctness-ranking ties and cross-question aggregation remain deferred.
 end note
 
 note bottom of Notes

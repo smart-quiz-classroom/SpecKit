@@ -10,8 +10,8 @@ class AccountPermission <<initial category>> {
   Teacher / Student role
 }
 class Score <<initial category>> {
-  rank among correct submissions
-  points (1 = unit winner, else 0)
+  speed score
+  correctness score
 }
 class AnswerTime <<initial category>> {
   server-side receipt timestamp, millisecond precision
@@ -61,7 +61,7 @@ Team "1" -- "0..*" Answer : submits as group
 Question "1" -- "0..*" Answer : receives answers
 Question .. Answer : evaluated separately
 Answer "1" -- "0..1" AnswerTime : receipt time
-Answer "1" -- "0..1" Score : rank and points
+Answer "1" -- "0..1" Score : separate speed / correctness values
 Activity .. Team : participation through answers
 Account .. OperationLog : operation association
 Activity .. OperationLog : activity operation association
@@ -83,9 +83,9 @@ is retained and cannot be replaced.
 end note
 
 note right of Score
-Only correct answers are ranked, by server receipt time.
-Rank 1 (fastest correct) scores 1 point; others score 0.
-Same-millisecond correct answers share rank 1 (ranks 1, 1, 3).
+Same-millisecond correct speed answers share rank and skip the next rank.
+Example ranks 1, 1, 3 receive 3, 3, 1 points.
+Speed and correctness scores remain separate.
 end note
 
 note right of AnswerTarget

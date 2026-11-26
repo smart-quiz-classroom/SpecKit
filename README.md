@@ -161,7 +161,7 @@ uv run python manage.py runserver
 3. 畫面列出你雲端硬碟裡的試算表（最近修改的在最前面，可用名稱搜尋），在學習單那一列按 **Import**。**學習單必須是你能編輯的**：課程提供的範本通常只能檢視，請先在 Google Sheets 選「檔案 → 建立副本」，再匯入副本；只能檢視的試算表會標示 View only，無法匯入。對應頁會列出偵測到的題號、小題與作答格
 4. 點 **Create an activity from this spreadsheet**：填活動名稱，依畫面列出的題目順序，每行輸入一題的標準答案
 5. **Start** 開始活動 → 進 **Monitor** 即時查看各組作答 → 學生可任意順序作答所有填答格；結束時按 **End（結束搶答）**
-6. **Results** 查看每題各組的答案、對錯、答對順位與得分組別，各組得分合計，以及本活動的操作紀錄
+6. **Results** 查看每題各組的答案、對錯、速度與正確性名次和分數、搶答成功組別，各組積分合計，以及本活動的操作紀錄
 7. **Write winning answers to Google Sheet**：把各題搶答成功的答案寫回原試算表的填空格，可用 **Open Google Sheet** 直接開啟查看
 
 ### 學生
@@ -182,10 +182,11 @@ uv run python manage.py runserver
 | 每組每題只能提交一次 | 資料庫唯一限制（team + question）；答錯也不能重交 |
 | 作答時間以伺服器為準 | 伺服器收到答案的時間，精確到毫秒，存在 `answer_time` 表 |
 | 自動判斷對錯，不需教師確認 | 與教師輸入的標準答案比對（去掉前後空白後必須完全相同） |
-| 答對中最快的組得分 | 每題（題組）只有答對的組依收到時間排序，第 1 名得 1 分，其他組 0 分；最快的組答錯就由答對中最快的組得分。`score` 表存 `rank`（答對順位）與 `points` |
+| 速度、正確性分開計分 | `score` 表分別存 `speed_rank/points` 與 `correctness_rank/points` |
+| 前三名 3／2／1 分 | 速度排名：只有答對的組參加，依收到時間排序；最快的組答錯就由答對中最快的組拿第 1 名 |
 | 題組 | 同一題號的小題算一個題組，要整組一起送出，全部答對才算答對 |
-| 同時答對並列 | 同一毫秒收到的正確答案名次相同、下一名順延（1、1、3），並列第 1 的組都得分 |
-| 搶答成功 | 每題得分組別的答案，匯出時寫回 Google Sheets |
+| 同時答對並列 | 同一毫秒收到的答案名次相同、下一名順延：名次 1、1、3 → 分數 3、3、1 |
+| 搶答成功 | 每題速度第 1 名的答案，匯出時寫回 Google Sheets |
 
 ---
 
@@ -214,7 +215,7 @@ apps/
                        版面辨識（layout_parser.py）、匯入與寫回（services.py）
   submissions/         學生作答、伺服器收件時間
   answer_validation/   答案比對
-  scoring/             每題答對順位與得分
+  scoring/             速度／正確性排名與計分
   results/             活動結果整理
   operation_log/       操作紀錄
 templates/             HTML 頁面（base.html 共用版型；教師、學生頁面）
@@ -243,7 +244,7 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 | `question` | 題目與標準答案 |
 | `answer` | 各組答案與對錯 |
 | `answer_time` | 伺服器收到答案的時間（毫秒） |
-| `score` | 每個答案的答對順位與得分（得分組別 1 分） |
+| `score` | 速度與正確性的名次與分數 |
 | `operation_log` | 操作紀錄：建組、建學生、分組、匯入、建立活動、開始、結束、作答接受／拒絕、寫回 Google Sheets |
 | `activity` | 活動（新增） |
 | `team` | 組別（新增） |
@@ -268,6 +269,7 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 
 - **Google 授權以登入期間為單位**：教師每次登入後，第一次匯入或寫回前要按一次 Connect Google account
 - **寫回只能執行一次**：作答格有內容就不會再寫入。要重新寫回，需先在 Google Sheets 清空那些作答格
+- **正確性排名**：目前所有答對的組都算第 1 名、得 3 分；正式規則尚待團隊決定
 - **答案比對**：只去除前後空白；大小寫、全形半形、同義答案都視為不同
 - **同步方式**：以定時查詢（polling，約 0.5 秒）更新，不是 WebSocket
 - 尚待決定的需求詳見 [spec.md 的 Unresolved Decisions](specs/001-smart-quiz-classroom/spec.md)

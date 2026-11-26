@@ -92,7 +92,7 @@ def export_activity_view(request, activity_id):
         winners = {}
         for unit in activity.answer_units():
             # Fastest correct team for the unit; a group writes all its sub-answers.
-            winner = next((row for row in unit_rows(unit) if row["rank"] == 1), None)
+            winner = next((row for row in unit_rows(unit) if row["speed_rank"] == 1), None)
             if winner is None:
                 continue
             for question, answer in zip(unit.questions, winner["answers"]):

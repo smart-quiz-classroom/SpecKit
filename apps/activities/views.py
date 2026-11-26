@@ -146,10 +146,10 @@ def _unit_label(unit):
 def _team_status(team, row):
     if row is None:
         return {"team": team.name, "status": "waiting", "answers": None,
-                "is_correct": None, "rank": None, "submitted_at": None}
+                "is_correct": None, "speed_rank": None, "submitted_at": None}
     return {"team": team.name, "status": "submitted",
             "answers": [answer["text"] for answer in row["answers"]],
-            "is_correct": row["correct"], "rank": row["rank"],
+            "is_correct": row["correct"], "speed_rank": row["speed_rank"],
             "submitted_at": row["submitted_at"].isoformat()}
 
 

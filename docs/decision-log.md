@@ -7,8 +7,8 @@ questions. It is synchronized with the clarified feature specification.
 
 | ID | Decision | Status |
 | --- | --- | --- |
-| D-001 | Speed and correctness scores are calculated and stored separately. | Superseded by D-025 (2026-11-25) |
-| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Superseded by D-025 (2026-11-25) |
+| D-001 | Speed and correctness scores are calculated and stored separately. | Confirmed (D-025 reverted by D-026) |
+| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Confirmed (D-025 reverted by D-026) |
 | D-003 | Each team submits once per question; resubmission is not allowed. | Confirmed |
 | D-004 | Correct answers received in the same server millisecond share speed rank; the next rank is skipped. | Confirmed |
 | D-005 | The tie example is ranks 1, 1, 3; the rank-point mapping gives 3, 3, and 1 points. | Confirmed |
@@ -30,7 +30,8 @@ questions. It is synchronized with the clarified feature specification.
 | D-022 | The submission unit is an answer unit: a single question, or all sub-items of one numbered group question (題組). A group must be submitted whole with every blank filled; it is correct only when every sub-item is correct. One submission per team per unit. | Confirmed (2026-11-24) |
 | D-023 | Each answer unit is ranked separately: only correct submissions are ranked by server receipt time, so if the fastest team is wrong the fastest correct team scores. The scorer shown live to the Teacher and after the activity ends is the fastest correct team. | Confirmed (2026-11-24) |
 | D-024 | Local settings may be kept in an untracked `.env` file in the project root, loaded by `smart_quiz/env.py` (no extra dependency). Real environment variables take precedence; `.env` stays git-ignored and the OAuth client JSON stays outside the repository. | Confirmed (2026-11-25) |
-| D-025 | One score only: in each answer unit the fastest correct team (or teams tied in the same millisecond) scores 1 point and all other teams 0. Separate speed/correctness scores and 3/2/1 rank points are dropped. A team's activity total is the number of units it won. | Confirmed (2026-11-25) |
+| D-025 | One score only: in each answer unit the fastest correct team (or teams tied in the same millisecond) scores 1 point and all other teams 0. Separate speed/correctness scores and 3/2/1 rank points are dropped. A team's activity total is the number of units it won. | Reverted by D-026 (2026-11-26) |
+| D-026 | Revert D-025: speed and correctness are scored separately again with 3/2/1 rank points per ranking (D-001, D-002). Only correct submissions take part in the speed ranking, so the fastest correct team still wins each unit; all answer units stay open at once and group questions are unchanged. Migration `apps/scoring/migrations/0003_restore_speed_and_correctness.py`. | Confirmed (2026-11-26) |
 | D-019 | Winning answers are written directly into the blank answer cells of the original imported spreadsheet (no copy). Local .xlsx upload and .xlsx export are removed; the .xlsx samples remain only as test fixtures. | Confirmed (2026-11-23) |
 
 ## Initially Agreed Database Categories
@@ -76,6 +77,8 @@ Verification: `uv run python manage.py test` ran 68 tests, all passing
 ## Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
+- Correctness ranking order and tie handling.
+- Whether per-question scores are aggregated across an activity.
 - Whether paired Guided Notes sub-items are one question or separate questions,
   and which is the one-submission unit.
 - Whether Teachers may create other Teacher accounts; the initial local Teacher is bootstrapped with Django `createsuperuser`.

@@ -26,7 +26,7 @@ The existing PlantUML diagrams are the primary architecture reference. The impor
 
 **Performance Goals**: No numeric audience or latency target is specified. A 500 ms polling interval is a proposed starting value, not an acceptance guarantee; validate it in the intended classroom simulation and make it configurable.
 
-**Constraints**: The server owns activity state and submission timestamps. Enforce one accepted submission per group per question in the database. Keep student responses isolated until activity end. Each answer unit is won by the fastest correct team, which scores 1 point (D-025). Correctness-ranking tie/order rules, cross-question aggregation, question grouping, and answer normalization remain deferred; do not implement those rules by assumption.
+**Constraints**: The server owns activity state and submission timestamps. Enforce one accepted submission per group per question in the database. Keep student responses isolated until activity end. Speed and correctness scores are separate. Correctness-ranking tie/order rules, cross-question aggregation, question grouping, and answer normalization remain deferred; do not implement those rules by assumption.
 
 **Scale/Scope**: MVP only: Teacher and Student roles, the two supplied Guided Notes layouts, group submissions, synchronized activity states, monitoring, results, ranking, and export. Group and device counts remain unspecified. Guided Notes are accessed directly in Google Sheets (TA clarification, 2026-11-23).
 
@@ -58,7 +58,7 @@ Use one Django project with these separate Django apps/modules:
 3. `guided_notes` - workbook inspection, import mapping, answer-key preparation, and export of winning answers.
 4. `submissions` - group answer intake, receipt-time capture, duplicate prevention, and privacy-safe response shaping.
 5. `answer_validation` - comparison with the Teacher-entered reference answer.
-6. `scoring` - per-unit order of correct submissions; the fastest correct team scores 1 point.
+6. `scoring` - separate per-question speed and correctness rankings and rank points.
 7. `results` - Teacher monitoring and post-activity Teacher/Student results.
 8. `operation_log` - auditable records for important activity operations.
 

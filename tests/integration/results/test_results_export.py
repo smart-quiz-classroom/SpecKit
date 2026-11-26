@@ -30,7 +30,7 @@ class ResultsExportTests(TestCase):
                 sub_item=prompt.sub_item or "", prompt=prompt.prompt_text, expected_answer="answer")
             answer = Answer.objects.create(team=self.team, question=question, text=f"answer-{index}", is_correct=True)
             AnswerTime.objects.create(answer=answer, submitted_at=__import__("django.utils.timezone", fromlist=["now"]).now())
-            Score.objects.create(answer=answer, rank=1, points=1)
+            Score.objects.create(answer=answer, speed_rank=1, speed_points=3, correctness_rank=1, correctness_points=3)
 
     def tearDown(self):
         self.override.disable()

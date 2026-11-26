@@ -87,10 +87,11 @@ Answer-matching rules remain deferred.
 end note
 Eval -> Results : Per-unit evaluation and scoring team (fastest correct)
 note over Results
-For each answer unit, only correct submissions are ranked by receipt time.
-The fastest correct team scores 1 point; every other team scores 0.
-Same-millisecond correct submissions share rank 1 and all score.
-A team's total is the number of units it won.
+For each answer unit, rank speed and correctness separately
+and apply 3 / 2 / 1 rank points to each ranking.
+Same-millisecond correct speed submissions share rank and skip the next rank.
+Example ranks 1, 1, 3 receive 3, 3, 1 points.
+Correctness-ranking ties and cross-question aggregation remain deferred.
 end note
 
 Teacher -> TeacherUI : End activity

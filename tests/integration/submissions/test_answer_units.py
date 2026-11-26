@@ -43,10 +43,11 @@ class AnswerUnitTests(TestCase):
                            unit_key=unit, answers=answers)
 
     def speed(self, team_index, question):
-        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).rank
+        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).speed_rank
 
     def points(self, team_index, question):
-        return Score.objects.get(answer__team=self.teams[team_index], answer__question=question).points
+        score = Score.objects.get(answer__team=self.teams[team_index], answer__question=question)
+        return score.speed_points, score.correctness_points
 
     def test_units_follow_source_order_and_group_by_number(self):
         units = self.activity.answer_units()
@@ -69,8 +70,8 @@ class AnswerUnitTests(TestCase):
         self.assertIsNone(self.speed(0, self.q2))
         self.assertEqual(self.speed(1, self.q2), 1)
         self.assertEqual(self.speed(2, self.q2), 2)
-        # Only the fastest correct team scores; the wrong and the slower teams get nothing.
-        self.assertEqual([self.points(i, self.q2) for i in range(3)], [0, 1, 0])
+        # Wrong answers earn no speed or correctness points; correct teams get 3/2 speed and 3 correctness.
+        self.assertEqual([self.points(i, self.q2) for i in range(3)], [(None, None), (3, 3), (2, 3)])
         transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.ENDED)
         self.activity.refresh_from_db()
         unit = next(item for item in activity_results(self.activity) if item["unit"].key == "2")
@@ -90,9 +91,9 @@ class AnswerUnitTests(TestCase):
             self.submit(0, "1", {self.g1.pk: "a", self.g2.pk: "wrong"})
             self.submit(1, "1", {self.g1.pk: "a", self.g2.pk: "b"})
         team0 = Score.objects.filter(answer__team=self.teams[0], answer__question__number="1")
-        self.assertEqual({(s.rank, s.points) for s in team0}, {(None, 0)})
+        self.assertEqual({(s.speed_rank, s.correctness_points) for s in team0}, {(None, None)})
         team1 = Score.objects.filter(answer__team=self.teams[1], answer__question__number="1")
-        self.assertEqual({(s.rank, s.points) for s in team1}, {(1, 1)})
+        self.assertEqual({(s.speed_rank, s.speed_points, s.correctness_points) for s in team1}, {(1, 3, 3)})
 
     def test_group_must_be_submitted_whole_and_complete(self):
         with self.assertRaisesMessage(ValidationError, "題組必須整組一起送出"):
