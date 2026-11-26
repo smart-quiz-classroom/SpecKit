@@ -1,20 +1,81 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Activities</title></head><body>
-<main><h1>Teacher activities</h1>
-<p><a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a> · <a href="{% url 'guided_notes:import_sheet' %}">Import Guided Notes from Google Sheets</a></p>
-{% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<form method="post">{% csrf_token %}<label>Title <input name="title" maxlength="160" value="{{ form_title }}" required></label>
-<label>Guided Notes import ID <input name="import_id" value="{{ form_import_id }}" required></label>
-{% if form_import %}<p>{{ form_import.spreadsheet_title }}: {{ form_import.prompt_count }} questions. Enter one reference answer per line, in this order:</p>
-<ol>{% for prompt in form_import.prompts %}<li>{{ prompt.section_number }}{% if prompt.sub_item %} ({{ prompt.sub_item }}){% endif %} — {{ prompt.prompt_text|truncatechars:60 }}</li>{% endfor %}</ol>
-{% else %}<p>Enter one reference answer per imported prompt region, in source order.</p>{% endif %}
-<label>Reference answers (one per line)<textarea name="answers" rows="{{ form_import.prompt_count|default:6 }}" required>{{ form_answers }}</textarea></label>
-<button>Create activity</button></form>
-{% for activity in activities %}<section><h2>{{ activity.title }}</h2><p>{{ activity.state }} · {{ activity.questions.count }} questions</p>
-{% if activity.state == 'preparing' %}<form method="post" action="{% url 'activities:start_activity' activity.pk %}">{% csrf_token %}<button>Start</button></form>{% endif %}
-{% if activity.state == 'started' %}{% with position=activity.question_position %}<p>Current question: {{ position.0 }} / {{ position.1 }}</p>{% endwith %}
-{% if activity.has_next_question %}<form method="post" action="{% url 'activities:next_question' activity.pk %}">{% csrf_token %}<button>Next question</button></form>{% endif %}
-<form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
-{% if activity.state == 'ended' %}<a href="{% url 'results:activity_results' activity.pk %}">Results</a> <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button>Write winning answers to Google Sheet</button></form>{% endif %}
-{% if activity.sheet_url %}<a href="{{ activity.sheet_url }}" target="_blank" rel="noopener">Open Google Sheet</a>{% endif %}
-<a href="{% url 'activities:monitor' activity.pk %}">Monitor</a></section>{% endfor %}</main></body></html>
+{% extends "base.html" %}
+{% load quiz_ui %}
+{% block title %}活動管理{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>活動管理</h1>
+    <p class="subtitle">建立活動 → 開始 → 逐題「下一題」→ 結束 → 查看結果並寫回 Google Sheets。</p>
+  </div>
+  <a class="btn" href="{% url 'guided_notes:import_sheet' %}">📄 匯入學習單</a>
+</div>
+
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+<details class="card disclosure" style="margin-bottom:1.5rem;"{% if form_import_id or error or not activities %} open{% endif %}>
+  <summary><h2>＋ 建立活動</h2><span class="muted small">選好學習單後填入標準答案</span></summary>
+  <form method="post" style="margin-top:1rem;">
+    {% csrf_token %}
+    <div class="grid grid-2">
+      <div class="form-field">
+        <label for="title">活動名稱</label>
+        <input type="text" id="title" name="title" maxlength="160" value="{{ form_title }}" placeholder="例如：第 12 週 計概搶答" required>
+      </div>
+      <div class="form-field">
+        <label for="import_id">學習單匯入編號</label>
+        <input type="text" id="import_id" name="import_id" value="{{ form_import_id }}" required>
+        <span class="help">從「匯入學習單」選好試算表後，按「用這份學習單建立活動」會自動帶入。</span>
+      </div>
+    </div>
+    {% if form_import %}
+      <p><strong>{{ form_import.spreadsheet_title }}</strong>：共 {{ form_import.prompt_count }} 題。請依下列順序，每行輸入一題的標準答案：</p>
+      <ol class="prompt-list">{% for prompt in form_import.prompts %}<li>{{ prompt.section_number }}{% if prompt.sub_item %}（{{ prompt.sub_item }}）{% endif %} — {{ prompt.prompt_text|truncatechars:60 }}</li>{% endfor %}</ol>
+    {% else %}
+      <p class="muted">依學習單的題目順序，每行輸入一題的標準答案。</p>
+    {% endif %}
+    <div class="form-field">
+      <label for="answers">標準答案（每行一題）</label>
+      <textarea id="answers" name="answers" rows="{{ form_import.prompt_count|default:6 }}" required>{{ form_answers }}</textarea>
+      <span class="help">比對時只會去掉前後空白，其餘必須完全相同（大小寫有差別）。</span>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">建立活動</button></div>
+  </form>
+</details>
+
+<h2>我的活動</h2>
+{% if activities %}
+<div class="grid grid-2">
+  {% for activity in activities %}
+  <article class="card activity-card">
+    <div class="card-head">
+      <h3>{{ activity.title }}</h3>
+      <span class="badge badge-{{ activity.state }}">{{ activity.state|state_label }}</span>
+    </div>
+    <div class="meta">共 {{ activity.questions.count }} 題 · 建立於 {{ activity.created_at|date:"m/d H:i" }}</div>
+
+    {% if activity.state == 'started' %}
+      <div class="meta">所有題目同時開放作答中</div>
+    {% endif %}
+
+    <div class="actions">
+      {% if activity.state == 'preparing' %}
+        <form method="post" action="{% url 'activities:start_activity' activity.pk %}">{% csrf_token %}<button class="btn btn-primary">▶ 開始活動</button></form>
+      {% endif %}
+      {% if activity.state == 'started' %}
+        <a class="btn btn-primary" href="{% url 'activities:monitor' activity.pk %}">📺 監看作答</a>
+        <form method="post" action="{% url 'activities:end_activity' activity.pk %}" onsubmit="return confirm('確定要結束活動嗎？結束後學生無法再作答。');">{% csrf_token %}<button class="btn btn-danger">■ 結束活動</button></form>
+      {% endif %}
+      {% if activity.state == 'ended' %}
+        <a class="btn btn-primary" href="{% url 'results:activity_results' activity.pk %}">🏆 查看結果</a>
+        <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button class="btn btn-success">寫回 Google Sheets</button></form>
+      {% endif %}
+      {% if activity.state != 'started' %}<a class="btn btn-ghost" href="{% url 'activities:monitor' activity.pk %}">監看</a>{% endif %}
+      {% if activity.sheet_url %}<a class="btn btn-ghost" href="{{ activity.sheet_url }}" target="_blank" rel="noopener">開啟試算表 ↗</a>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+  <div class="card empty"><div class="icon">🏁</div>還沒有活動。先匯入學習單，再建立第一個活動。</div>
+{% endif %}
+{% endblock %}

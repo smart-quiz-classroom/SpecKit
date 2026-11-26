@@ -49,7 +49,7 @@ def _source_bytes(source) -> bytes:
     if isinstance(source, bytearray):
         return bytes(source)
     if not hasattr(source, "read"):
-        raise InvalidWorkbook("Upload a readable .xlsx workbook.")
+        raise InvalidWorkbook("無法讀取試算表內容。")
     position = source.tell() if hasattr(source, "tell") else None
     try:
         data = source.read()
@@ -57,7 +57,7 @@ def _source_bytes(source) -> bytes:
         if position is not None and hasattr(source, "seek"):
             source.seek(position)
     if not isinstance(data, bytes):
-        raise InvalidWorkbook("Workbook content must be binary .xlsx data.")
+        raise InvalidWorkbook("試算表內容格式不正確。")
     return data
 
 
@@ -65,14 +65,14 @@ def _open_workbook(source):
     data = _source_bytes(source)
     try:
         if not zipfile.is_zipfile(BytesIO(data)):
-            raise InvalidWorkbook("The uploaded file is not a valid .xlsx workbook.")
+            raise InvalidWorkbook("試算表內容格式不正確。")
         workbook = load_workbook(
             BytesIO(data), data_only=False, read_only=False, keep_links=False
         )
     except InvalidWorkbook:
         raise
     except Exception as exc:
-        raise InvalidWorkbook("The .xlsx workbook could not be opened safely.") from exc
+        raise InvalidWorkbook("無法安全地開啟試算表內容。") from exc
     return data, workbook
 
 
@@ -114,10 +114,10 @@ def _header_for_workbook(workbook):
     if len(candidates) != 1:
         if not candidates:
             raise UnsupportedGuidedNotesLayout(
-                "Could not find one row containing question number, prompt, and answer headers."
+                "找不到同時包含「題號」「題目」「作答」（或同義詞）的標題列（headers）。"
             )
         raise UnsupportedGuidedNotesLayout(
-            "More than one visible worksheet contains a Guided Notes header row."
+            "有不只一個工作表含有學習單的標題列，無法判斷要使用哪一個。"
         )
     return candidates[0]
 
@@ -131,7 +131,7 @@ def _identifier(value, *, worksheet_name: str, row_index: int) -> str:
         number = float(value)
         if not number.is_integer():
             raise MissingQuestionIdentifier(
-                f"The question number in worksheet {worksheet_name!r}, row {row_index}, is not a whole identifier."
+                f"工作表「{worksheet_name}」第 {row_index} 列的題號不是整數。"
             )
         return str(int(number))
     result = unicodedata.normalize("NFKC", str(value)).strip()
@@ -173,7 +173,7 @@ def _merged_range_for_row(worksheet, row_index, column_index):
     ]
     if len(ranges) > 1:
         raise UnsupportedGuidedNotesLayout(
-            f"Overlapping merged regions make the answer target ambiguous in row {row_index}."
+            f"第 {row_index} 列的合併儲存格互相重疊，無法判斷作答格。"
         )
     return ranges[0] if ranges else None
 
@@ -192,18 +192,18 @@ def _blank_target(worksheet, row_index, column_index, *, marker_cell=None):
         ]
         if any(cell.value is not None for cell in cells):
             raise UnsafeAnswerTarget(
-                f"The answer target beside {marker_cell.coordinate if marker_cell else worksheet.cell(row_index, column_index).coordinate} is not blank."
+                f"{marker_cell.coordinate if marker_cell else worksheet.cell(row_index, column_index).coordinate} 的作答格不是空白。"
             )
         anchor = worksheet.cell(merged.min_row, merged.min_col)
         return {"range": str(merged), "anchor": anchor.coordinate}
     cell = worksheet.cell(row_index, column_index)
     if isinstance(cell, MergedCell):
         raise MissingAnswerTarget(
-            f"No writable answer target is associated with {cell.coordinate}."
+            f"{cell.coordinate} 沒有可以寫入的作答格。"
         )
     if cell.value is not None:
         raise UnsafeAnswerTarget(
-            f"The answer target {cell.coordinate} is not blank."
+            f"作答格 {cell.coordinate} 不是空白。"
         )
     return {"range": cell.coordinate, "anchor": cell.coordinate}
 
@@ -220,7 +220,7 @@ def _sub_item_marker(worksheet, row_index, first_column):
             matches.append((cell, match.group(1)))
     if len(matches) > 1:
         raise UnsupportedGuidedNotesLayout(
-            f"More than one sub-item marker appears in row {row_index}."
+            f"第 {row_index} 列有不只一個小題標記。"
         )
     return matches[0] if matches else None
 
@@ -271,7 +271,7 @@ def parse_workbook(source) -> ParsedGuidedNotes:
         )
         if prompt_id in identifiers:
             raise DuplicateQuestionIdentifier(
-                f"Question identifier {prompt_id!r} is duplicated in worksheet {worksheet.title!r}."
+                f"工作表「{worksheet.title}」中的題號 {prompt_id} 重複。"
             )
         identifiers.add(prompt_id)
         prompt_range = _merged_range_for_row(
@@ -299,7 +299,7 @@ def parse_workbook(source) -> ParsedGuidedNotes:
 
     if not prompts:
         raise UnsupportedGuidedNotesLayout(
-            "No populated prompt regions were found below the recognized header row."
+            "標題列下方找不到任何題目。"
         )
 
     for row_index in range(header_row + 1, worksheet.max_row + 1):
@@ -311,7 +311,7 @@ def parse_workbook(source) -> ParsedGuidedNotes:
                 unicodedata.normalize("NFKC", cell.value).strip()
             ) and cell.coordinate not in used_marker_cells:
                 raise UnsupportedGuidedNotesLayout(
-                    f"Sub-item marker {cell.value!r} in row {row_index} has no matching prompt."
+                    f"第 {row_index} 列的小題標記 {cell.value} 沒有對應的題目。"
                 )
 
     numbered_sections = set()
@@ -331,7 +331,7 @@ def parse_workbook(source) -> ParsedGuidedNotes:
     if numbered_sections - used_sections:
         missing = sorted(numbered_sections - used_sections)
         raise UnsupportedGuidedNotesLayout(
-            f"Numbered section(s) {', '.join(missing)} have no populated prompt region."
+            f"題號 {'、'.join(missing)} 沒有題目內容。"
         )
 
     kind = (

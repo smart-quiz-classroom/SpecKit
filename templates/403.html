@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}無法存取{% endblock %}
+{% block container_class %}narrow{% endblock %}
+{% block content %}
+<div class="card empty" style="padding:2.5rem 1.5rem;">
+  <div class="icon">🔒</div>
+  <h1 style="font-size:1.3rem;">無法存取這個頁面</h1>
+  <p>{% if exception %}{{ exception }}{% else %}你沒有權限查看這個頁面。{% endif %}</p>
+  <a class="btn btn-primary" href="{% url 'home' %}">回到首頁</a>
+</div>
+{% endblock %}

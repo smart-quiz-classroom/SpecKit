@@ -1,7 +1,30 @@
-{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Class activities</title></head><body><main><h1>Class activities</h1>
-<p><a href="{% url 'accounts:student_dashboard' %}">Student dashboard</a></p>
-{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-{% for activity in activities %}<section><h2>{{ activity.title }}</h2><p data-state>{{ activity.state }}</p><div data-question></div>
-<a data-answer-link href="{% url 'submissions:answer_page' activity.pk %}"{% if activity.state != 'started' %} hidden{% endif %}>Answer current question</a>
-<a data-results-link href="{% url 'results:activity_results' activity.pk %}"{% if activity.state != 'ended' %} hidden{% endif %}>View results</a>
-<script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}"></script></section>{% empty %}<p>No available activities.</p>{% endfor %}</main></body></html>
+{% extends "base.html" %}
+{% load static quiz_ui %}
+{% block title %}搶答活動{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>搶答活動</h1>
+    <p class="subtitle">{% if user_team %}你的組別：<strong>{{ user_team.name }}</strong> · {% endif %}教師開始活動後，作答按鈕會自動出現。</p>
+  </div>
+</div>
+<div class="grid grid-2">
+{% for activity in activities %}
+  <section class="card activity-card">
+    <div class="card-head">
+      <h3>{{ activity.title }}</h3>
+      <span class="badge badge-{{ activity.state }}" data-state>{{ activity.state|state_label }}</span>
+    </div>
+    <p class="meta" data-question></p>
+    <p class="muted" data-waiting{% if activity.state != 'preparing' %} hidden{% endif %}>⏳ 等待教師開始活動…</p>
+    <div class="actions">
+      <a data-answer-link href="{% url 'submissions:answer_page' activity.pk %}"{% if activity.state != 'started' %} hidden{% endif %} class="btn btn-primary">進入作答 →</a>
+      <a data-results-link href="{% url 'results:activity_results' activity.pk %}"{% if activity.state != 'ended' %} hidden{% endif %} class="btn">🏆 查看結果</a>
+    </div>
+    <script src="{% static 'js/activity-polling.js' %}" defer data-url="{% url 'activities:activity_state' activity.pk %}"></script>
+  </section>
+{% empty %}
+  <div class="card empty"><div class="icon">⏳</div>目前沒有活動。</div>
+{% endfor %}
+</div>
+{% endblock %}

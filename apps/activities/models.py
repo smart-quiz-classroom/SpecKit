@@ -1,6 +1,41 @@
 """Activity and question persistence foundations."""
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.db import models
+
+
+@dataclass(frozen=True)
+class AnswerUnit:
+    """One thing a team submits and is ranked on.
+
+    A single question is its own unit. A group question (題組) is every
+    question that shares one displayed number and carries a sub-item marker;
+    its sub-items are submitted together and score only if all are correct.
+    """
+
+    key: str
+    position: int
+    questions: tuple
+
+    @property
+    def is_group(self):
+        return len(self.questions) > 1 or any(q.sub_item for q in self.questions)
+
+    @property
+    def question_ids(self):
+        return [question.pk for question in self.questions]
+
+
+def build_answer_units(questions):
+    """Group questions (already in source order) into answer units by number."""
+    grouped = {}
+    for question in questions:
+        grouped.setdefault(question.number, []).append(question)
+    return [
+        AnswerUnit(key=number, position=index, questions=tuple(items))
+        for index, (number, items) in enumerate(grouped.items(), start=1)
+    ]
 
 
 class Activity(models.Model):
@@ -17,10 +52,6 @@ class Activity(models.Model):
     title = models.CharField(max_length=160)
     guided_notes_import_id = models.CharField(max_length=64, blank=True)
     state = models.CharField(max_length=16, choices=State.choices, default=State.PREPARING)
-    current_question = models.ForeignKey(
-        "activities.Question", null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="current_in_activities",
-    )
     started_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     state_version = models.PositiveBigIntegerField(default=0)
@@ -34,19 +65,12 @@ class Activity(models.Model):
     def __str__(self):
         return self.title
 
-    def question_position(self):
-        """Return (1-based index of the current question, total questions)."""
-        total = self.questions.count()
-        if self.current_question_id is None:
-            return None, total
-        index = self.questions.filter(pk__lte=self.current_question_id).count()
-        return index, total
+    def answer_units(self):
+        """All answer units in source order; every unit is open while started."""
+        return build_answer_units(self.questions.order_by("pk"))
 
-    @property
-    def has_next_question(self):
-        if self.current_question_id is None:
-            return False
-        return self.questions.filter(pk__gt=self.current_question_id).exists()
+    def answer_unit(self, key):
+        return next((unit for unit in self.answer_units() if unit.key == key), None)
 
 
 class Question(models.Model):
@@ -65,3 +89,7 @@ class Question(models.Model):
     def __str__(self):
         suffix = f" {self.sub_item}" if self.sub_item else ""
         return f"{self.activity}: {self.number}{suffix}"
+
+    @property
+    def unit_key(self):
+        return self.number

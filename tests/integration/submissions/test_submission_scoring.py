@@ -36,17 +36,14 @@ class SubmissionScoringTests(TestCase):
             self.submit(0, "retry")
         self.assertEqual(Answer.objects.filter(team=self.teams[0], question=self.question).count(), 1)
         wrong_score = Score.objects.get(answer=wrong)
-        self.assertIsNone(wrong_score.speed_rank)
-        self.assertIsNone(wrong_score.speed_points)
-        self.assertIsNone(wrong_score.correctness_rank)
-        self.assertIsNone(wrong_score.correctness_points)
+        self.assertIsNone(wrong_score.rank)
+        self.assertEqual(wrong_score.points, 0)
 
-    def test_correctness_ties_award_three_each_separately(self):
-        a, b = self.submit(0, "exact"), self.submit(1, "exact")
-        scores = [Score.objects.get(answer=a), Score.objects.get(answer=b)]
-        self.assertEqual([score.correctness_rank for score in scores], [1, 1])
-        self.assertEqual([score.correctness_points for score in scores], [3, 3])
-        self.assertTrue(all(score.speed_rank is not None for score in scores))
+    def test_wrong_fastest_answer_does_not_score(self):
+        t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+        with patch("apps.submissions.services.server_receipt_time", side_effect=[t0, t0.replace(microsecond=1000)]):
+            wrong, right = self.submit(0, "nope"), self.submit(1, "exact")
+        self.assertEqual((Score.objects.get(answer=wrong).points, Score.objects.get(answer=right).points), (0, 1))
 
     def test_incorrect_first_answer_still_blocks_resubmission(self):
         wrong = self.submit(0, "wrong")
@@ -69,19 +66,19 @@ class SubmissionScoringTests(TestCase):
             submit_answer(student=self.students[0], activity_id=self.activity.pk,
                           question_id=question.pk, answer_text="x")
 
-    def test_speed_competition_tie_awards_one_one_three_and_three_three_one(self):
+    def test_same_millisecond_correct_teams_share_the_point(self):
         t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
         with patch("apps.submissions.services.server_receipt_time", side_effect=[t0, t0, t0.replace(microsecond=1000)]):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
-        self.assertEqual([score.speed_rank for score in scores], [1, 1, 3])
-        self.assertEqual([score.speed_points for score in scores], [3, 3, 1])
+        self.assertEqual([score.rank for score in scores], [1, 1, 3])
+        self.assertEqual([score.points for score in scores], [1, 1, 0])
 
-    def test_speed_top_three_points_are_three_two_one(self):
+    def test_only_the_fastest_correct_team_scores(self):
         base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
         moments = [base, base.replace(microsecond=1000), base.replace(microsecond=2000)]
         with patch("apps.submissions.services.server_receipt_time", side_effect=moments):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
-        self.assertEqual([score.speed_rank for score in scores], [1, 2, 3])
-        self.assertEqual([score.speed_points for score in scores], [3, 2, 1])
+        self.assertEqual([score.rank for score in scores], [1, 2, 3])
+        self.assertEqual([score.points for score in scores], [1, 0, 0])

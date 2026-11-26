@@ -24,7 +24,7 @@ def is_student(user):
 
 def require_teacher(user):
     if not is_teacher(user):
-        raise PermissionDenied("Teacher permission is required for this action.")
+        raise PermissionDenied("這個操作需要教師權限。")
 
 
 def can_access_team(user, team):
@@ -40,4 +40,4 @@ def can_access_team(user, team):
 
 def require_team_access(user, team):
     if not can_access_team(user, team):
-        raise PermissionDenied("You do not have access to this team's information.")
+        raise PermissionDenied("你沒有權限查看這個組別的資料。")

@@ -3,7 +3,7 @@
 NCU SE6005 軟體工程期末專題（SpecKit 組）。一套在本機執行、以「組」為單位的課堂搶答系統：
 
 - 教師以自己的 Google 帳號授權後，系統直接列出他雲端硬碟裡的 **Google Sheets**，點選學習單即匯入，系統從線上試算表讀出題目與填空格（不需要貼連結）
-- 教師建立活動、輸入標準答案、開始搶答，並逐題按「下一題」
+- 教師建立活動、輸入標準答案、開始搶答，所有題目同時開放作答（每題／每個題組各自計分）
 - 學生以組為單位作答，系統依伺服器收到的時間自動判斷對錯、計分與排名，所有人的畫面自動同步
 - 活動結束後教師檢視結果，並把各題搶答成功的答案**直接寫回原本那份 Google Sheets 的填空格**
 
@@ -82,24 +82,45 @@ NCU SE6005 軟體工程期末專題（SpecKit 組）。一套在本機執行、�
 
 ## 安裝與啟動
 
-在專案根目錄執行。**專案不會自動讀取 `.env` 檔**；[.env.example](.env.example) 只列出需要的環境變數，請在終端機設定，每次開新終端機都要重新設定。
+在專案根目錄執行。設定可以放在專案根目錄的 `.env` 檔（**已被 `.gitignore` 排除，絕對不要提交**），也可以在終端機設定環境變數；兩者都有時以終端機為準。
 
-### Windows（PowerShell）
+### 建議：使用 `.env`
 
 ```powershell
-# 1. 環境變數（不要提交到 Git）
+copy .env.example .env      # macOS／Linux：cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # 產生一組 SECRET_KEY
+```
+
+編輯 `.env`，填入剛產生的 `DJANGO_SECRET_KEY`、`DJANGO_DEBUG=true`，以及 OAuth 用戶端 JSON 的路徑（JSON 請放在專案資料夾以外），例如：
+
+```
+DJANGO_SECRET_KEY=<剛產生的值>
+DJANGO_DEBUG=true
+GOOGLE_OAUTH_CLIENT_SECRETS_FILE=C:\Users\<你>\secrets\smart-quiz-client.json
+```
+
+之後每次只要：
+
+```powershell
+uv sync
+uv run python manage.py migrate
+uv run python manage.py createsuperuser   # 第一次才需要；superuser 會自動設為 Teacher
+uv run python manage.py runserver
+```
+
+`.env` 只支援簡單的 `KEY=VALUE`（`#` 開頭為註解，值可加引號）。修改 `.env` 後要重新啟動 `runserver`。
+
+### 或者：在終端機設定（Windows PowerShell）
+
+每次開新終端機都要重新設定。
+
+```powershell
 $env:DJANGO_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
 $env:DJANGO_DEBUG = "true"
 $env:GOOGLE_OAUTH_CLIENT_SECRETS_FILE = "C:\Users\<你>\secrets\smart-quiz-client.json"
-
-# 2. 安裝套件並建立資料庫
 uv sync
 uv run python manage.py migrate
-
-# 3. 建立第一個教師帳號（superuser 會自動設為 Teacher）
 uv run python manage.py createsuperuser
-
-# 4. 啟動
 uv run python manage.py runserver
 ```
 
@@ -139,15 +160,15 @@ uv run python manage.py runserver
 2. **Import Guided Notes (Google Sheets)** → **Connect Google account**，用自己的 Google 帳號授權
 3. 畫面列出你雲端硬碟裡的試算表（最近修改的在最前面，可用名稱搜尋），在學習單那一列按 **Import**。**學習單必須是你能編輯的**：課程提供的範本通常只能檢視，請先在 Google Sheets 選「檔案 → 建立副本」，再匯入副本；只能檢視的試算表會標示 View only，無法匯入。對應頁會列出偵測到的題號、小題與作答格
 4. 點 **Create an activity from this spreadsheet**：填活動名稱，依畫面列出的題目順序，每行輸入一題的標準答案
-5. **Start** 開始活動 → 進 **Monitor** 即時查看各組作答 → 每題結束按 **Next question**，最後一題按 **End**
-6. **Results** 查看每題的速度與正確性名次、分數，以及本活動的操作紀錄
+5. **Start** 開始活動 → 進 **Monitor** 即時查看各組作答 → 學生可任意順序作答所有填答格；結束時按 **End（結束搶答）**
+6. **Results** 查看每題各組的答案、對錯、答對順位與得分組別，各組得分合計，以及本活動的操作紀錄
 7. **Write winning answers to Google Sheet**：把各題搶答成功的答案寫回原試算表的填空格，可用 **Open Google Sheet** 直接開啟查看
 
 ### 學生
 
 1. 登入後進入 **Class activities**
-2. 教師開始後，畫面會自動出現作答連結；作答頁會隨教師換題自動更新
-3. 以組為單位作答，每組每題只能送出一次；送出後畫面顯示本組的答案
+2. 教師開始後，畫面會自動出現作答連結；作答頁一次列出所有填答格，可以照任意順序作答
+3. 以組為單位作答，每組每題只能送出一次；題組要整組填完一起送出。送出後畫面顯示本組的答案，組員畫面也會自動鎖住
 4. 活動結束後自動跳到結果頁；結束前看不到其他組的答案
 
 ---
@@ -161,21 +182,20 @@ uv run python manage.py runserver
 | 每組每題只能提交一次 | 資料庫唯一限制（team + question）；答錯也不能重交 |
 | 作答時間以伺服器為準 | 伺服器收到答案的時間，精確到毫秒，存在 `answer_time` 表 |
 | 自動判斷對錯，不需教師確認 | 與教師輸入的標準答案比對（去掉前後空白後必須完全相同） |
-| 速度、正確性分開計分 | `score` 表分別存 `speed_rank/points` 與 `correctness_rank/points` |
-| 前三名 3／2／1 分 | 速度排名：只有答對的組參加，依收到時間排序 |
-| 同時答對並列 | 同一毫秒收到的答案名次相同、下一名順延：名次 1、1、3 → 分數 3、3、1 |
-| 搶答成功 | 每題速度第 1 名的答案，匯出時寫回 Google Sheets |
+| 答對中最快的組得分 | 每題（題組）只有答對的組依收到時間排序，第 1 名得 1 分，其他組 0 分；最快的組答錯就由答對中最快的組得分。`score` 表存 `rank`（答對順位）與 `points` |
+| 題組 | 同一題號的小題算一個題組，要整組一起送出，全部答對才算答對 |
+| 同時答對並列 | 同一毫秒收到的正確答案名次相同、下一名順延（1、1、3），並列第 1 的組都得分 |
+| 搶答成功 | 每題得分組別的答案，匯出時寫回 Google Sheets |
 
 ---
 
 ## 執行測試
 
 ```powershell
-$env:DJANGO_SECRET_KEY = "test-only-key"
-uv run python manage.py test
+uv run python manage.py test   # 已有 .env 時直接執行；否則先設 $env:DJANGO_SECRET_KEY = "test-only-key"
 ```
 
-最近一次結果（2026-11-23）：**107 tests，全部通過**。
+最近一次結果（2026-11-25）：**117 tests，全部通過**。
 
 - 測試**不會連線到 Google**：`tests/guided_notes/sheets_fakes.py` 把範例學習單轉成 Google Sheets API 的回應格式，並模擬寫入，因此可以檢查答案是否寫進正確的格子、其他格子是否完全沒變
 - 學習單辨識另外以 7 種與範本不同的版面測試（表格位移、10 題、3 個小題的題組、未合併的作答格、多個工作表、英文與同義詞標題），模擬助教使用不同的學習單
@@ -189,15 +209,16 @@ uv run python manage.py test
 smart_quiz/            Django 設定（settings、urls）
 apps/
   accounts/            帳號、角色（AccountPermission）、組別、權限檢查
-  activities/          活動、題目、狀態轉換、下一題、狀態查詢 API
+  activities/          活動、題目、狀態轉換、作答單位（單題／題組）、狀態查詢 API
   guided_notes/        Google 授權（google_auth.py）、Drive 清單與 Sheets API（google_sheets.py）、
                        版面辨識（layout_parser.py）、匯入與寫回（services.py）
   submissions/         學生作答、伺服器收件時間
   answer_validation/   答案比對
-  scoring/             速度／正確性排名與計分
+  scoring/             每題答對順位與得分
   results/             活動結果整理
   operation_log/       操作紀錄
-templates/             HTML 頁面（教師、學生）
+templates/             HTML 頁面（base.html 共用版型；教師、學生頁面）
+static/css/app.css     共用樣式（無外部 CSS 框架或字型）
 static/js/             前端定時更新（polling）
 tests/                 自動化測試
 specs/                 Spec Kit 規格文件
@@ -222,8 +243,8 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 | `question` | 題目與標準答案 |
 | `answer` | 各組答案與對錯 |
 | `answer_time` | 伺服器收到答案的時間（毫秒） |
-| `score` | 速度與正確性的名次與分數 |
-| `operation_log` | 操作紀錄：建組、建學生、分組、匯入、建立活動、開始、下一題、結束、作答接受／拒絕、寫回 Google Sheets |
+| `score` | 每個答案的答對順位與得分（得分組別 1 分） |
+| `operation_log` | 操作紀錄：建組、建學生、分組、匯入、建立活動、開始、結束、作答接受／拒絕、寫回 Google Sheets |
 | `activity` | 活動（新增） |
 | `team` | 組別（新增） |
 | `team_membership` | 學生與組別的對應（新增） |
@@ -247,10 +268,7 @@ samples/guided-notes/  兩份學習單範本的離線 .xlsx 副本（僅作為�
 
 - **Google 授權以登入期間為單位**：教師每次登入後，第一次匯入或寫回前要按一次 Connect Google account
 - **寫回只能執行一次**：作答格有內容就不會再寫入。要重新寫回，需先在 Google Sheets 清空那些作答格
-- **題組的小題分開作答**：題組範本的（1）（2）各算一題；「同時送出整個題組」尚未實作
-- **正確性排名**：目前所有答對的組都算第 1 名、得 3 分；正式規則尚待團隊決定
 - **答案比對**：只去除前後空白；大小寫、全形半形、同義答案都視為不同
-- **介面**：純 HTML、未加樣式、介面文字為英文
 - **同步方式**：以定時查詢（polling，約 0.5 秒）更新，不是 WebSocket
 - 尚待決定的需求詳見 [spec.md 的 Unresolved Decisions](specs/001-smart-quiz-classroom/spec.md)
 

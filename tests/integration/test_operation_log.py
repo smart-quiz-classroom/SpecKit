@@ -6,7 +6,7 @@ from django.urls import reverse
 from apps.accounts.models import Account
 from apps.accounts.services import create_student_account, create_team
 from apps.activities.models import Activity, Question
-from apps.activities.services import advance_question, transition_activity
+from apps.activities.services import transition_activity
 from apps.operation_log.models import OperationLog
 from apps.operation_log.services import Operation
 from apps.submissions.services import DuplicateSubmission, submit_answer
@@ -37,18 +37,19 @@ class OperationLogTests(TestCase):
         with self.assertRaises(DuplicateSubmission):
             submit_answer(student=self.student, activity_id=self.activity.pk,
                           question_id=self.q1.pk, answer_text="again")
-        advance_question(self.activity.pk, actor=self.teacher)
+        submit_answer(student=self.student, activity_id=self.activity.pk,
+                      question_id=self.q2.pk, answer_text="b")
+        transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.ENDED)
         with self.assertRaises(ValidationError):
             submit_answer(student=self.student, activity_id=self.activity.pk,
-                          question_id=self.q1.pk, answer_text="late")
-        transition_activity(self.activity.pk, actor=self.teacher, target_state=Activity.State.ENDED)
+                          question_id=self.q2.pk, answer_text="late")
 
         self.assertEqual(self.operations(activity=self.activity), [
             Operation.ACTIVITY_STARTED, Operation.ANSWER_ACCEPTED, Operation.ANSWER_REJECTED,
-            Operation.QUESTION_ADVANCED, Operation.ANSWER_REJECTED, Operation.ACTIVITY_ENDED])
+            Operation.ANSWER_ACCEPTED, Operation.ACTIVITY_ENDED, Operation.ANSWER_REJECTED])
         rejected = OperationLog.objects.filter(operation=Operation.ANSWER_REJECTED).order_by("pk")
-        self.assertEqual([log.details["reason"] for log in rejected], ["duplicate", "question_closed"])
-        accepted = OperationLog.objects.get(operation=Operation.ANSWER_ACCEPTED)
+        self.assertEqual([log.details["reason"] for log in rejected], ["duplicate", "activity_ended"])
+        accepted = OperationLog.objects.filter(operation=Operation.ANSWER_ACCEPTED).first()
         self.assertEqual(accepted.actor, self.student)
         self.assertEqual(accepted.details["team"], "Log team")
         self.assertTrue(accepted.details["is_correct"])

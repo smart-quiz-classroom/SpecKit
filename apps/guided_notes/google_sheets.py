@@ -52,7 +52,7 @@ def parse_spreadsheet_id(value: str) -> str:
         return match.group(1)
     if _BARE_ID.fullmatch(text):
         return text
-    raise InvalidSpreadsheetUrl("Choose a spreadsheet from your Google Drive.")
+    raise InvalidSpreadsheetUrl("請從你的 Google 雲端硬碟選擇一份試算表。")
 
 
 def spreadsheet_url(spreadsheet_id: str) -> str:
@@ -96,8 +96,8 @@ class SheetsClient:
                 "includeItemsFromAllDrives": "true",
                 "supportsAllDrives": "true",
             },
-            forbidden="Google Drive could not be listed. Make sure the Google Drive API is enabled for this "
-                      "project (see README) and that you granted access to see your Drive files.",
+            forbidden="無法列出 Google 雲端硬碟的檔案。請確認 Google Cloud 專案已啟用 Google Drive API"
+                      "（見 README），並在授權時允許查看雲端硬碟檔案。",
         )
         return payload.get("files", [])
 
@@ -125,26 +125,26 @@ class SheetsClient:
         try:
             response = getattr(self.session, method)(url, timeout=_TIMEOUT_SECONDS, **kwargs)
         except RefreshError as exc:
-            raise GoogleNotConnected("Google authorization expired. Connect your Google account again.") from exc
+            raise GoogleNotConnected("Google 授權已過期，請重新連接 Google 帳號。") from exc
         except (requests.RequestException, TransportError) as exc:
-            raise GoogleSheetsError("Could not reach Google Sheets. Check the network connection and try again.") from exc
+            raise GoogleSheetsError("無法連線到 Google Sheets，請檢查網路後再試一次。") from exc
         except GoogleAuthError as exc:
-            raise GoogleNotConnected(f"Google authorization failed ({type(exc).__name__}). Connect again.") from exc
+            raise GoogleNotConnected(f"Google 授權失敗（{type(exc).__name__}），請重新連接。") from exc
         if response.status_code == 401:
-            raise GoogleNotConnected("Google authorization expired. Connect your Google account again.")
+            raise GoogleNotConnected("Google 授權已過期，請重新連接 Google 帳號。")
         if response.status_code == 403:
             message = forbidden or (
-                "Your Google account cannot edit this spreadsheet. If it was shared with you as view-only, "
-                "choose File → Make a copy in Google Sheets and import your copy."
+                "你的 Google 帳號沒有這份試算表的編輯權限。如果它是以「檢視者」身分共用給你的，"
+                "請在 Google Sheets 選「檔案 → 建立副本」，再匯入副本。"
             )
             detail = _google_error_message(response)
             raise GoogleSheetsAccessDenied(f"{message} (Google: {detail})" if detail else message)
         if response.status_code == 404:
-            raise GoogleSheetNotFound("That spreadsheet was not found in Google Sheets.")
+            raise GoogleSheetNotFound("在 Google Sheets 找不到這份試算表。")
         if response.status_code >= 400:
             detail = _google_error_message(response)
             raise GoogleSheetsError(
-                f"Google Sheets returned an error (HTTP {response.status_code})" + (f": {detail}" if detail else ".")
+                f"Google Sheets 回傳錯誤（HTTP {response.status_code}）" + (f"：{detail}" if detail else "。")
             )
         return response.json()
 
@@ -200,7 +200,7 @@ def spreadsheet_to_workbook(spreadsheet: dict) -> tuple[bytes, dict[str, str]]:
                 end_column=merge["endColumnIndex"],
             )
     if not workbook.worksheets:
-        raise GoogleSheetsError("The spreadsheet has no worksheets.")
+        raise GoogleSheetsError("這份試算表沒有任何工作表。")
     output = BytesIO()
     workbook.save(output)
     return output.getvalue(), titles

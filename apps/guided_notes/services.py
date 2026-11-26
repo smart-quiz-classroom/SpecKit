@@ -39,8 +39,8 @@ def import_google_sheet(sheet_link: str, *, owner, client, storage=None) -> Guid
     editable, name = client.can_edit(spreadsheet_id)
     if not editable:
         raise GoogleSheetsAccessDenied(
-            f"You can only view “{name or spreadsheet_id}”, so answers could not be written back to it. "
-            "In Google Sheets choose File → Make a copy, then import your copy."
+            f"你只能檢視「{name or spreadsheet_id}」，之後無法把答案寫回去。"
+            "請在 Google Sheets 選「檔案 → 建立副本」，再匯入副本。"
         )
     spreadsheet, parsed = read_spreadsheet(client, spreadsheet_id)
     import_id = uuid4().hex
@@ -60,7 +60,7 @@ def import_google_sheet(sheet_link: str, *, owner, client, storage=None) -> Guid
         ContentFile(json.dumps(record.to_dict(), ensure_ascii=True).encode("utf-8")),
     )
     if not manifest_name:
-        raise ImportIntegrityError("The import manifest could not be stored.")
+        raise ImportIntegrityError("無法儲存匯入紀錄。")
     return record
 
 
@@ -71,15 +71,15 @@ def load_import(import_id: str, *, owner, storage=None) -> GuidedNotesImport:
         with storage.open(path, "rb") as manifest:
             payload = json.loads(manifest.read().decode("utf-8"))
     except FileNotFoundError as exc:
-        raise ImportNotFound("This Guided Notes import was not found.") from exc
+        raise ImportNotFound("找不到這筆學習單匯入紀錄。") from exc
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ImportIntegrityError("The Guided Notes import record is unreadable.") from exc
+        raise ImportIntegrityError("學習單匯入紀錄無法讀取。") from exc
     try:
         record = GuidedNotesImport.from_dict(payload)
     except (TypeError, ValueError, KeyError) as exc:
-        raise ImportIntegrityError("The Guided Notes import record is incomplete or invalid.") from exc
+        raise ImportIntegrityError("學習單匯入紀錄不完整或格式不正確，請重新匯入。") from exc
     if record.import_id != import_id or record.owner_id != str(owner.pk):
-        raise ImportIntegrityError("The Guided Notes import record does not match its owner.")
+        raise ImportIntegrityError("學習單匯入紀錄與帳號不符。")
     return record
 
 
@@ -100,13 +100,13 @@ def export_answers_to_sheet(imported: GuidedNotesImport, answers: dict[str, obje
         _spreadsheet, current = read_spreadsheet(client, imported.spreadsheet_id)
     except UnsafeAnswerTarget as exc:
         raise UnsafeAnswerTarget(
-            f"{exc} Answers may already have been exported; clear the answer cells in Google Sheets to export again."
+            f"{exc}可能已經寫回過了；如要重新寫回，請先在 Google Sheets 清空作答格。"
         ) from exc
     current_targets = {item.prompt_id: item.answer_target for item in current.prompts}
     expected_targets = {item.prompt_id: item.answer_target for item in imported.prompts}
     if current.worksheet_name != imported.worksheet_name or current_targets != expected_targets:
         raise ImportIntegrityError(
-            "The Google Sheets layout changed after it was imported. Import it again before exporting."
+            "試算表的版面在匯入後被修改過，為避免寫錯格子，這次沒有寫入。請重新匯入後再寫回。"
         )
     updates = {
         a1_range(known[prompt_id].answer_target["worksheet_name"], known[prompt_id].answer_target["anchor"]):

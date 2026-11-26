@@ -45,7 +45,7 @@ TeacherUI --> Evaluation : enter reference answers during preparation
 StudentUI --> ActivityGroup : join as group
 ActivityGroup --> StateSync : publish activity state
 StateSync --> TeacherUI : synchronized state
-StateSync --> StudentUI : synchronized state / current question
+StateSync --> StudentUI : synchronized state / own team's submitted units
 TeacherUI --> GoogleAuth : connect Google account
 GoogleAuth --> Notes : session credentials
 TeacherUI --> Notes : choose spreadsheet / export winners
@@ -79,11 +79,9 @@ do not receive speed rank or speed points.
 end note
 
 note bottom of Results
-Speed and correctness rankings receive separate
-3 / 2 / 1 rank points for each question.
-Correct valid answers received in the same millisecond share rank;
-example ranks 1, 1, 3 receive 3, 3, 1 points.
-Correctness-ranking ties and cross-question aggregation remain deferred.
+For each question or group, only correct answers are ranked
+by server receipt time; the fastest correct team scores 1 point.
+Correct answers received in the same millisecond share rank 1.
 end note
 
 note bottom of Notes

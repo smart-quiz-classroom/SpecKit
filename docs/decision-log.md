@@ -7,8 +7,8 @@ questions. It is synchronized with the clarified feature specification.
 
 | ID | Decision | Status |
 | --- | --- | --- |
-| D-001 | Speed and correctness scores are calculated and stored separately. | Confirmed |
-| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Confirmed |
+| D-001 | Speed and correctness scores are calculated and stored separately. | Superseded by D-025 (2026-11-25) |
+| D-002 | Rank points are 3 for first, 2 for second, and 1 for third place in each ranking. | Superseded by D-025 (2026-11-25) |
 | D-003 | Each team submits once per question; resubmission is not allowed. | Confirmed |
 | D-004 | Correct answers received in the same server millisecond share speed rank; the next rank is skipped. | Confirmed |
 | D-005 | The tie example is ranks 1, 1, 3; the rank-point mapping gives 3, 3, and 1 points. | Confirmed |
@@ -26,6 +26,11 @@ questions. It is synchronized with the clarified feature specification.
 | D-017 | Per the TA's clarification, the system reads and writes the Teacher's online Google Sheets directly through the Google Sheets API instead of processing downloaded .xlsx files. | Confirmed (2026-11-23) |
 | D-018 | The Teacher authorizes access with their own Google account through OAuth 2.0 (web server flow with PKCE). Credentials live only in the Teacher's server-side session; the client secret file stays outside the repository. | Confirmed (2026-11-23) |
 | D-020 | After connecting, the Teacher chooses the spreadsheet from a list of the spreadsheets in their Google Drive instead of pasting a link. This adds the read-only scope `drive.metadata.readonly` (file names and dates only). | Confirmed (2026-11-23) |
+| D-021 | When the Teacher starts an activity, every blank opens at once; Students answer any blank in any order until the Teacher ends the activity. Teacher-driven "next question" (T070) is removed. | Confirmed (2026-11-24) |
+| D-022 | The submission unit is an answer unit: a single question, or all sub-items of one numbered group question (題組). A group must be submitted whole with every blank filled; it is correct only when every sub-item is correct. One submission per team per unit. | Confirmed (2026-11-24) |
+| D-023 | Each answer unit is ranked separately: only correct submissions are ranked by server receipt time, so if the fastest team is wrong the fastest correct team scores. The scorer shown live to the Teacher and after the activity ends is the fastest correct team. | Confirmed (2026-11-24) |
+| D-024 | Local settings may be kept in an untracked `.env` file in the project root, loaded by `smart_quiz/env.py` (no extra dependency). Real environment variables take precedence; `.env` stays git-ignored and the OAuth client JSON stays outside the repository. | Confirmed (2026-11-25) |
+| D-025 | One score only: in each answer unit the fastest correct team (or teams tied in the same millisecond) scores 1 point and all other teams 0. Separate speed/correctness scores and 3/2/1 rank points are dropped. A team's activity total is the number of units it won. | Confirmed (2026-11-25) |
 | D-019 | Winning answers are written directly into the blank answer cells of the original imported spreadsheet (no copy). Local .xlsx upload and .xlsx export are removed; the .xlsx samples remain only as test fixtures. | Confirmed (2026-11-23) |
 
 ## Initially Agreed Database Categories
@@ -53,9 +58,8 @@ unimplemented pending the open decision about creating other Teacher accounts.
 
 ## Implemented Proposal Awaiting Team Confirmation
 
-**Question advancement (T070, 2026-11-23).** Implemented so that one activity
-can run more than one question. The rule below is a proposal and needs team
-confirmation:
+**Question advancement (T070, 2026-11-23) — superseded by D-021 on 2026-11-24.**
+The earlier proposal, kept for history:
 
 - Only the activity's owning Teacher advances questions, manually, by pressing
   "Next question".
@@ -72,8 +76,6 @@ Verification: `uv run python manage.py test` ran 68 tests, all passing
 ## Unresolved Decisions
 
 - Answer normalization and accepted variants for correctness comparison.
-- Correctness ranking order and tie handling.
-- Whether per-question scores are aggregated across an activity.
 - Whether paired Guided Notes sub-items are one question or separate questions,
   and which is the one-submission unit.
 - Whether Teachers may create other Teacher accounts; the initial local Teacher is bootstrapped with Django `createsuperuser`.

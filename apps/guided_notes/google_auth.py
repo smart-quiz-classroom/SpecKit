@@ -44,7 +44,7 @@ def build_flow(state=None):
 
     if not oauth_configured():
         raise GoogleSheetsError(
-            "Google sign-in is not configured. Set GOOGLE_OAUTH_CLIENT_SECRETS_FILE (see README)."
+            "尚未設定 Google 登入。請依 README 設定 GOOGLE_OAUTH_CLIENT_SECRETS_FILE。"
         )
     redirect_uri = settings.GOOGLE_OAUTH_REDIRECT_URI
     _allow_local_http(redirect_uri)
@@ -68,21 +68,21 @@ def finish_authorization(request) -> str:
     verifier = request.session.pop(VERIFIER_KEY, None)
     next_url = request.session.pop(NEXT_KEY, None)
     if not state or request.GET.get("state") != state:
-        raise GoogleSheetsError("Google sign-in could not be verified. Try connecting again.")
+        raise GoogleSheetsError("無法驗證 Google 登入，請重新連接。")
     if request.GET.get("error"):
-        raise GoogleSheetsError("Google sign-in was cancelled or denied.")
+        raise GoogleSheetsError("Google 登入已取消或被拒絕。")
     flow = build_flow(state=state)
     flow.code_verifier = verifier
     try:
         flow.fetch_token(authorization_response=request.build_absolute_uri())
     except Exception as exc:  # oauthlib raises several unrelated error types.
-        raise GoogleSheetsError("Google sign-in failed. Try connecting again.") from exc
+        raise GoogleSheetsError("Google 登入失敗，請重新連接。") from exc
     stored = json.loads(flow.credentials.to_json())
     stored["scopes"] = _granted_scopes(flow)
     if not set(SCOPES) <= set(stored["scopes"]):
         raise GoogleNotConnected(
-            "Some access was not granted. Connect again and allow all requested access "
-            "(edit spreadsheets and see your Google Drive file list)."
+            "有權限沒有勾選。請重新連接，並勾選所有要求的權限"
+            "（編輯試算表、查看雲端硬碟檔案清單）。"
         )
     request.session[CREDENTIALS_KEY] = json.dumps(stored)
     return next_url
@@ -113,14 +113,14 @@ def client_for_request(request) -> SheetsClient:
 
     stored = request.session.get(CREDENTIALS_KEY)
     if not stored:
-        raise GoogleNotConnected("Connect your Google account first.")
+        raise GoogleNotConnected("請先連接 Google 帳號。")
     info = json.loads(stored)
     granted = set(info.get("scopes") or SCOPES)
     if not set(SCOPES) <= granted:
         # Connected before a scope was added, or a permission was unticked.
         raise GoogleNotConnected(
-            "Reconnect your Google account and allow all requested access "
-            "(edit spreadsheets and see your Google Drive file list)."
+            "請重新連接 Google 帳號，並勾選所有要求的權限"
+            "（編輯試算表、查看雲端硬碟檔案清單）。"
         )
     credentials = Credentials.from_authorized_user_info(info, SCOPES)
     return SheetsClient(AuthorizedSession(credentials))

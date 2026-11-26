@@ -1,4 +1,35 @@
-{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Activity monitor</title></head><body><main><h1>{{ activity.title }}</h1><p data-state>{{ activity.state }}</p><p>Questions: {{ activity.questions.count }}</p><p data-question></p>
-{% if activity.state == 'started' %}{% if activity.has_next_question %}<form method="post" action="{% url 'activities:next_question' activity.pk %}">{% csrf_token %}<input type="hidden" name="return_to" value="monitor"><button>Next question</button></form>{% endif %}
-<form method="post" action="{% url 'activities:end_activity' activity.pk %}">{% csrf_token %}<button>End</button></form>{% endif %}
-<ul data-teams></ul><script src="{% static 'js/activity-polling.js' %}" defer data-monitor-url="{% url 'activities:submission_status' activity.pk %}" data-url="{% url 'activities:activity_state' activity.pk %}"></script></main></body></html>
+{% extends "base.html" %}
+{% load static quiz_ui %}
+{% block title %}監看・{{ activity.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ activity.title }}</h1>
+    <p class="subtitle"><span class="badge badge-{{ activity.state }}" data-state>{{ activity.state|state_label }}</span> · 共 {{ activity.answer_units|length }} 題（全部同時開放）</p>
+  </div>
+  <div class="row">
+    {% if activity.state == 'started' %}
+      <form method="post" action="{% url 'activities:end_activity' activity.pk %}" onsubmit="return confirm('確定要結束活動嗎？結束後學生無法再作答。');">{% csrf_token %}<button class="btn btn-danger btn-lg">■ 結束搶答</button></form>
+    {% elif activity.state == 'ended' %}
+      <a class="btn btn-primary btn-lg" href="{% url 'results:activity_results' activity.pk %}">🏆 查看結果</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if activity.state == 'preparing' %}
+  <section class="card"><div class="waiting">活動尚未開始。到「活動管理」按「開始活動」。</div></section>
+{% else %}
+<section class="card">
+  <div class="card-head"><h2>各組作答狀況</h2><span class="muted small">每 0.5 秒自動更新；只有教師看得到。得分組別 = 答對的組別中最快送出者。</span></div>
+  <div class="table-wrap" data-board><p class="muted">載入中…</p></div>
+</section>
+{% endif %}
+
+<p style="margin-top:1rem;"><a href="{% url 'activities:teacher_activities' %}">← 回到活動管理</a></p>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/activity-polling.js' %}" defer
+        data-monitor-url="{% url 'activities:submission_status' activity.pk %}"
+        data-url="{% url 'activities:activity_state' activity.pk %}"
+        data-version="{{ activity.state_version }}"></script>
+{% endblock %}

@@ -82,7 +82,7 @@ class ImportPageTests(GoogleSheetsViewTestCase):
         self.connect()
         page = self.client.get(reverse("guided_notes:import_sheet"), {"q": "nothing like this"})
         self.assertEqual(self.fake.searches[-1], "nothing like this")
-        self.assertContains(page, "No spreadsheets match")
+        self.assertContains(page, "沒有名稱包含")
         self.assertNotContains(page, 'name="spreadsheet_id"')
 
     def test_import_reads_the_sheet_and_shows_mapping(self):
@@ -93,7 +93,7 @@ class ImportPageTests(GoogleSheetsViewTestCase):
         imported = load_import(import_id, owner=self.teacher)
         self.assertEqual((imported.spreadsheet_id, imported.prompt_count), (SHEET_ID, 6))
         detail = self.client.get(response.url)
-        self.assertContains(detail, "Prompt regions")
+        self.assertContains(detail, "題目數")
         self.assertContains(detail, spreadsheet_url(SHEET_ID))
         self.assertTrue(OperationLog.objects.filter(operation="guided_notes_import",
                                                     details__spreadsheet_id=SHEET_ID).exists())
@@ -102,24 +102,24 @@ class ImportPageTests(GoogleSheetsViewTestCase):
         self.fake.view_only.add(SHEET_ID)
         self.connect()
         page = self.client.get(reverse("guided_notes:import_sheet"))
-        self.assertContains(page, "View only")
+        self.assertContains(page, "僅可檢視")
         self.assertNotContains(page, f'name="spreadsheet_id" value="{SHEET_ID}"')
         response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
-        self.assertContains(response, "Make a copy")
+        self.assertContains(response, "建立副本")
         self.assertFalse(OperationLog.objects.filter(operation="guided_notes_import").exists())
 
     def test_invalid_or_missing_spreadsheet_shows_errors(self):
         self.connect()
         response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": "notes.xlsx"})
-        self.assertContains(response, "Choose a spreadsheet from your Google Drive.")
+        self.assertContains(response, "請從你的 Google 雲端硬碟選擇一份試算表。")
         response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": "0" * 30})
-        self.assertContains(response, "was not found")
+        self.assertContains(response, "找不到這份試算表")
 
     def test_expired_authorization_disconnects(self):
         self.connect()
-        self.client_for_request.side_effect = GoogleNotConnected("Connect your Google account first.")
+        self.client_for_request.side_effect = GoogleNotConnected("請先連接 Google 帳號。")
         response = self.client.post(reverse("guided_notes:import_sheet"), {"spreadsheet_id": SHEET_ID})
-        self.assertContains(response, "Connect your Google account first.")
+        self.assertContains(response, "請先連接 Google 帳號。")
         self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
 
     def test_students_cannot_use_google_pages(self):
@@ -157,7 +157,7 @@ class GoogleOAuthTests(GoogleSheetsViewTestCase):
         self.client.get(reverse("guided_notes:google_connect"))
         response = self.client.get(reverse("guided_notes:google_callback"), {"state": "forged", "code": "x"},
                                    follow=True)
-        self.assertContains(response, "could not be verified")
+        self.assertContains(response, "無法驗證 Google 登入")
         self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
 
     def test_callback_stores_credentials_in_session_only(self):
@@ -210,7 +210,7 @@ class GoogleOAuthTests(GoogleSheetsViewTestCase):
         with patch("apps.guided_notes.google_auth.build_flow", return_value=PartialFlow()):
             response = self.client.get(reverse("guided_notes:google_callback"), {"state": state, "code": "abc"},
                                        follow=True)
-        self.assertContains(response, "Some access was not granted")
+        self.assertContains(response, "有權限沒有勾選")
         self.assertNotIn(google_auth.CREDENTIALS_KEY, self.client.session)
 
     def test_credentials_from_before_drive_access_require_reconnect(self):
@@ -221,7 +221,7 @@ class GoogleOAuthTests(GoogleSheetsViewTestCase):
             "token": "t", "refresh_token": "r", "client_id": "c", "client_secret": "s",
             "token_uri": "https://oauth2.googleapis.com/token",
             "scopes": ["https://www.googleapis.com/auth/spreadsheets"]})}
-        with self.assertRaisesMessage(GoogleNotConnected, "Reconnect your Google account"):
+        with self.assertRaisesMessage(GoogleNotConnected, "請重新連接 Google 帳號"):
             real_client_for_request(request)
 
     def test_disconnect_clears_credentials(self):
@@ -247,11 +247,11 @@ class ExportViewTests(GoogleSheetsViewTestCase):
                 continue  # Nobody answered question 2 correctly.
             answer = Answer.objects.create(team=team, question=question, text=f"answer-{index}", is_correct=True)
             AnswerTime.objects.create(answer=answer, submitted_at=timezone.now())
-            Score.objects.create(answer=answer, speed_rank=1, speed_points=3)
+            Score.objects.create(answer=answer, rank=1, points=1)
 
     def test_writes_winning_answers_into_the_original_sheet(self):
         response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]), follow=True)
-        self.assertContains(response, "Wrote 5 winning answer(s)")
+        self.assertContains(response, "已將 5 個搶答成功的答案寫回")
         self.assertContains(response, spreadsheet_url(SHEET_ID))
         self.assertEqual(self.fake.cell(SHEET_ID, "學習單", "G5"), "answer-0")
         self.assertIsNone(self.fake.cell(SHEET_ID, "學習單", "G7"))
@@ -263,16 +263,16 @@ class ExportViewTests(GoogleSheetsViewTestCase):
         url = reverse("guided_notes:export_activity", args=[self.activity.pk])
         self.client.post(url)
         response = self.client.post(url, follow=True)
-        self.assertContains(response, "Export failed")
+        self.assertContains(response, "寫回失敗")
         self.assertEqual(len(self.fake.writes), 1)
         failure = OperationLog.objects.get(activity=self.activity, operation="guided_notes_export_failed")
         self.assertEqual(failure.details["error_type"], "UnsafeAnswerTarget")
-        self.assertIn("not blank", failure.details["error"])
+        self.assertIn("不是空白", failure.details["error"])
 
     def test_export_requires_connected_google_account(self):
-        self.client_for_request.side_effect = GoogleNotConnected("Connect your Google account first.")
+        self.client_for_request.side_effect = GoogleNotConnected("請先連接 Google 帳號。")
         response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]), follow=True)
-        self.assertContains(response, "Connect your Google account first.")
+        self.assertContains(response, "請先連接 Google 帳號。")
         self.assertEqual(self.fake.writes, [])
         self.assertTrue(OperationLog.objects.filter(operation="guided_notes_export_failed",
                                                     details__error_type="GoogleNotConnected").exists())

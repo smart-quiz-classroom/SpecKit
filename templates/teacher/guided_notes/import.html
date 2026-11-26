@@ -1,46 +1,63 @@
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Import Guided Notes</title></head>
-<body>
-  <main>
-    <h1>Import Guided Notes from Google Sheets</h1>
-    <p><a href="{% url 'accounts:teacher_dashboard' %}">Teacher dashboard</a> · <a href="{% url 'activities:teacher_activities' %}">Activities</a></p>
-    {% for message in messages %}<p role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% extends "base.html" %}
+{% block title %}匯入學習單{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>匯入學習單</h1>
+    <p class="subtitle">直接從你的 Google 雲端硬碟選擇學習單；活動結束後，搶答成功的答案會寫回同一份試算表。</p>
+  </div>
+</div>
 
-    {% if not google_configured %}
-      <p role="alert">Google sign-in is not configured on this server. Set GOOGLE_OAUTH_CLIENT_SECRETS_FILE as described in the README, then restart the server.</p>
-    {% elif not google_connected %}
-      <p>Connect the Google account that holds your Guided Notes. The system lists the spreadsheets in that account's Google Drive, reads the one you choose, and later writes the winning answers back into it.</p>
-      <p><a href="{% url 'guided_notes:google_connect' %}?next={{ request.path|urlencode }}">Connect Google account</a></p>
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+{% if not google_configured %}
+  <div class="card">
+    <h2>尚未設定 Google 登入</h2>
+    <p>請依 README 的「Google Cloud 設定」建立 OAuth 用戶端，並設定環境變數 <code>GOOGLE_OAUTH_CLIENT_SECRETS_FILE</code> 後重新啟動伺服器。</p>
+    {% if google_secrets_path %}
+    <p class="muted small">伺服器目前讀到的路徑：<code>{{ google_secrets_path }}</code>，但這個位置找不到檔案。若 <code>.env</code> 的設定正確，請確認啟動伺服器的終端機沒有另外設定這個環境變數（終端機的設定優先）。</p>
     {% else %}
-      <form method="post" action="{% url 'guided_notes:google_disconnect' %}">{% csrf_token %}<p>Google account connected. <button type="submit">Disconnect Google account</button></p></form>
-
-      <h2>Your Google Sheets</h2>
-      <form method="get">
-        <label for="q">Search by name</label>
-        <input id="q" name="q" value="{{ search }}">
-        <button type="submit">Search</button>
-        {% if search %}<a href="{{ request.path }}">Show all</a>{% endif %}
-      </form>
+    <p class="muted small">伺服器目前沒有讀到這個設定。請確認專案根目錄的 <code>.env</code> 有填入路徑，或在啟動伺服器的終端機設定。</p>
+    {% endif %}
+  </div>
+{% elif not google_connected %}
+  <div class="card" style="text-align:center;padding:2.25rem 1.5rem;">
+    <div style="font-size:2.2rem;" aria-hidden="true">🔗</div>
+    <h2>連接 Google 帳號</h2>
+    <p class="muted">連接存放學習單的 Google 帳號。系統會列出你雲端硬碟中的試算表，讓你直接選擇。</p>
+    <a class="btn btn-primary btn-lg" href="{% url 'guided_notes:google_connect' %}?next={{ request.path|urlencode }}">連接 Google 帳號</a>
+    <p class="muted small" style="margin-top:1rem;">需要兩項權限：編輯試算表、查看雲端硬碟檔案清單（看不到檔案內容）。</p>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-head">
+      <h2>我的 Google 試算表</h2>
+      <form method="post" action="{% url 'guided_notes:google_disconnect' %}">{% csrf_token %}<button type="submit" class="btn btn-ghost small">中斷 Google 連接</button></form>
+    </div>
+    <form method="get" class="search-row" style="margin-bottom:1rem;">
+      <input type="search" id="q" name="q" value="{{ search }}" placeholder="以名稱搜尋試算表" aria-label="以名稱搜尋試算表">
+      <button type="submit" class="btn">搜尋</button>
+      {% if search %}<a class="btn btn-ghost" href="{{ request.path }}">顯示全部</a>{% endif %}
+    </form>
+    <div class="table-wrap">
       <table>
-        <thead><tr><th>Spreadsheet</th><th>Owner</th><th>Last modified</th><th>Access</th><th></th></tr></thead>
+        <thead><tr><th>試算表</th><th>擁有者</th><th>最後修改</th><th>權限</th><th></th></tr></thead>
         <tbody>
         {% for sheet in spreadsheets %}
           <tr>
             <td><a href="https://docs.google.com/spreadsheets/d/{{ sheet.id|urlencode }}/edit" target="_blank" rel="noopener">{{ sheet.name }}</a></td>
-            <td>{{ sheet.owner|default:"—" }}</td>
-            <td>{{ sheet.modified|date:"Y-m-d H:i"|default:"—" }}</td>
-            <td>{% if sheet.capabilities.canEdit %}Can edit{% else %}View only — make a copy in Google Sheets first{% endif %}</td>
-            <td>{% if sheet.capabilities.canEdit %}<form method="post">{% csrf_token %}<input type="hidden" name="spreadsheet_id" value="{{ sheet.id }}"><button type="submit">Import</button></form>{% endif %}</td>
+            <td class="muted">{{ sheet.owner|default:"—" }}</td>
+            <td class="muted">{{ sheet.modified|date:"Y-m-d H:i"|default:"—" }}</td>
+            <td>{% if sheet.capabilities.canEdit %}<span class="badge badge-correct">可編輯</span>{% else %}<span class="badge badge-preparing" title="請先在 Google Sheets 建立副本">僅可檢視，請先建立副本</span>{% endif %}</td>
+            <td>{% if sheet.capabilities.canEdit %}<form method="post">{% csrf_token %}<input type="hidden" name="spreadsheet_id" value="{{ sheet.id }}"><button type="submit" class="btn btn-primary">匯入</button></form>{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="5">{% if search %}No spreadsheets match “{{ search }}”.{% else %}No spreadsheets found in this Google account.{% endif %}</td></tr>
+          <tr><td colspan="5"><div class="empty">{% if search %}沒有名稱包含「{{ search }}」的試算表。{% else %}這個 Google 帳號裡沒有試算表。{% endif %}</div></td></tr>
         {% endfor %}
         </tbody>
       </table>
-      <p>Showing up to 50 spreadsheets, most recently modified first, including ones shared with you. Winning answers are written back into the spreadsheet you import, so it must be one you can edit; for a view-only template, choose File → Make a copy in Google Sheets and import your copy.</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+    </div>
+    <p class="muted small" style="margin-top:1rem;">最多顯示 50 份，最近修改的在前，包含別人共用給你的試算表。答案會寫回你匯入的那份，所以必須是可編輯的；課程提供的範本請先在 Google Sheets 選「檔案 → 建立副本」，再匯入副本。</p>
+  </div>
+{% endif %}
+{% endblock %}

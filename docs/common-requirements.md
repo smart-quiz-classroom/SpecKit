@@ -36,12 +36,12 @@ separately. Do not infer rules from an unresolved question.
 
 ### Scoring and ranking
 
-- Speed score and correctness score are calculated and stored separately.
-- Rank points are 3 for first, 2 for second, and 1 for third place in each
-  ranking.
+- (Updated 2026-11-25, decision log D-025.) There is a single score: for each
+  question or group, the fastest team among those that answered correctly
+  scores 1 point; wrong answers never score, however fast. The earlier separate
+  speed/correctness scores and 3/2/1 rank points are no longer used.
 - Simultaneous correct answers share rank and the next rank is skipped. The
-  confirmed example is ranks 1, 1, 3; under the rank-point mapping, each first
-  place receives 3 points and third place receives 1 point.
+  confirmed example is ranks 1, 1, 3; every team sharing first place scores.
 - Correctness is evaluated separately for each question.
 
 ### Initially agreed database categories

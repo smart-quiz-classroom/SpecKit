@@ -1,4 +1,5 @@
 """Teacher-only Google Sheets connection, import, mapping review, and export."""
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -14,7 +15,7 @@ from apps.guided_notes import google_auth
 from apps.guided_notes.exceptions import GoogleNotConnected, GuidedNotesError
 from apps.guided_notes.services import export_answers_to_sheet, import_google_sheet, load_import
 from apps.operation_log.services import Operation, record
-from apps.submissions.models import Answer
+from apps.results.services import unit_rows
 
 
 def _safe_next(request, candidate, default):
@@ -64,6 +65,7 @@ def import_sheet_view(request):
         "search": search,
         "spreadsheets": spreadsheets,
         "google_configured": google_auth.oauth_configured(),
+        "google_secrets_path": getattr(settings, "GOOGLE_OAUTH_CLIENT_SECRETS_FILE", ""),
         "google_connected": connected,
     })
 
@@ -74,7 +76,7 @@ def import_detail_view(request, import_id):
     try:
         imported = load_import(import_id, owner=request.user)
     except GuidedNotesError:
-        raise PermissionDenied("This Guided Notes import is unavailable to this account.")
+        raise PermissionDenied("這個帳號無法使用這筆學習單匯入紀錄。")
     return render(request, "teacher/guided_notes/detail.html", {"imported": imported})
 
 
@@ -84,32 +86,35 @@ def export_activity_view(request, activity_id):
     require_teacher(request.user)
     activity = Activity.objects.filter(pk=activity_id, teacher=request.user).first()
     if activity is None or activity.state != Activity.State.ENDED or not activity.guided_notes_import_id:
-        raise PermissionDenied("Only ended activities with a Guided Notes source can be exported.")
+        raise PermissionDenied("只有已結束、且來自學習單的活動可以寫回。")
     try:
         imported = load_import(activity.guided_notes_import_id, owner=request.user)
         winners = {}
-        for question in activity.questions.all():
-            winner = Answer.objects.filter(question=question, score__speed_rank=1).order_by("pk").first()
-            if winner:
+        for unit in activity.answer_units():
+            # Fastest correct team for the unit; a group writes all its sub-answers.
+            winner = next((row for row in unit_rows(unit) if row["rank"] == 1), None)
+            if winner is None:
+                continue
+            for question, answer in zip(unit.questions, winner["answers"]):
                 prompt_id = f"{question.number}:{question.sub_item}" if question.sub_item else question.number
-                winners[prompt_id] = winner.text
+                winners[prompt_id] = answer["text"]
         written = export_answers_to_sheet(imported, winners, client=google_auth.client_for_request(request))
     except GoogleNotConnected as exc:
         google_auth.disconnect(request)
         record(Operation.GUIDED_NOTES_EXPORT_FAILED, actor=request.user, activity=activity,
                error_type=type(exc).__name__, error=str(exc))
-        messages.error(request, f"Export failed: {exc} Open Import Guided Notes to connect, then export again.")
+        messages.error(request, f"寫回失敗：{exc}請到「匯入學習單」連接後再寫回一次。")
         return redirect("activities:teacher_activities")
     except GuidedNotesError as exc:
         record(Operation.GUIDED_NOTES_EXPORT_FAILED, actor=request.user, activity=activity,
                error_type=type(exc).__name__, error=str(exc))
-        messages.error(request, f"Export failed: {exc}")
+        messages.error(request, f"寫回失敗：{exc}")
         return redirect("activities:teacher_activities")
     record(Operation.GUIDED_NOTES_EXPORTED, actor=request.user, activity=activity,
            import_id=imported.import_id, spreadsheet_id=imported.spreadsheet_id, winner_count=written)
     messages.success(
         request,
-        f"Wrote {written} winning answer(s) into “{imported.spreadsheet_title}” on Google Sheets.",
+        f"已將 {written} 個搶答成功的答案寫回 Google Sheets「{imported.spreadsheet_title}」。",
     )
     return redirect("activities:teacher_activities")
 
@@ -134,7 +139,7 @@ def google_callback_view(request):
     except GuidedNotesError as exc:
         messages.error(request, str(exc))
         return redirect(default)
-    messages.success(request, "Google account connected.")
+    messages.success(request, "已連接 Google 帳號。")
     return redirect(_safe_next(request, next_url, default))
 
 
@@ -143,5 +148,5 @@ def google_callback_view(request):
 def google_disconnect_view(request):
     require_teacher(request.user)
     google_auth.disconnect(request)
-    messages.info(request, "Google account disconnected.")
+    messages.info(request, "已中斷 Google 帳號連接。")
     return redirect("guided_notes:import_sheet")
