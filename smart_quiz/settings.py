@@ -87,12 +87,9 @@ LANGUAGE_CODE = "zh-hant"
 TIME_ZONE = "Asia/Taipei"
 USE_I18N = True
 USE_TZ = True
-# Google Sheets access (see README). The client secret JSON downloaded from
-# Google Cloud stays outside Git; only its path is configured here.
-GOOGLE_OAUTH_CLIENT_SECRETS_FILE = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRETS_FILE", "")
-GOOGLE_OAUTH_REDIRECT_URI = os.environ.get(
-    "GOOGLE_OAUTH_REDIRECT_URI", "http://127.0.0.1:8000/manage/guided-notes/google/callback/"
-)
+# Google Sheets access through a service account (see README). The key JSON
+# downloaded from Google Cloud stays outside Git; only its path is set here.
+GOOGLE_SERVICE_ACCOUNT_FILE = os.environ.get("GOOGLE_SERVICE_ACCOUNT_FILE", "")
 
 STATIC_URL = "static/"
 # Project-level assets such as static/js/activity-polling.js live outside any

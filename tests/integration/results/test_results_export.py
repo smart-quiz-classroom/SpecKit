@@ -30,7 +30,7 @@ class ResultsExportTests(TestCase):
                 sub_item=prompt.sub_item or "", prompt=prompt.prompt_text, expected_answer="answer")
             answer = Answer.objects.create(team=self.team, question=question, text=f"answer-{index}", is_correct=True)
             AnswerTime.objects.create(answer=answer, submitted_at=__import__("django.utils.timezone", fromlist=["now"]).now())
-            Score.objects.create(answer=answer, rank=1, points=1)
+            Score.objects.create(answer=answer, rank=1, points=3)
 
     def tearDown(self):
         self.override.disable()
@@ -50,7 +50,7 @@ class ResultsExportTests(TestCase):
 
     def test_teacher_export_writes_to_google_sheet_and_logs_operation(self):
         self.client.force_login(self.teacher)
-        with patch("apps.guided_notes.views.google_auth.client_for_request", return_value=self.sheets):
+        with patch("apps.guided_notes.views.google_auth.get_client", return_value=self.sheets):
             response = self.client.post(reverse("guided_notes:export_activity", args=[self.activity.pk]))
         self.assertRedirects(response, reverse("activities:teacher_activities"))
         self.assertEqual(OperationLog.objects.filter(activity=self.activity, operation="guided_notes_export").count(), 1)

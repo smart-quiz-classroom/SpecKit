@@ -15,7 +15,7 @@ participant "Answer Submission" as Submit
 participant "Per-Question Evaluation" as Eval
 participant "Results & Ranking" as Results
 participant "Guided Notes Import / Export" as Notes
-participant "Google Sign-in (OAuth 2.0)" as GAuth
+participant "Google Service Account" as GAuth
 participant "Google Drive API" as Drive
 participant "Google Sheets API" as Sheets
 
@@ -23,20 +23,15 @@ Teacher -> TeacherUI : Sign in / open workflow
 TeacherUI -> Accounts : authenticate account
 Accounts -> Permissions : resolve Teacher role
 Permissions --> TeacherUI : authorized
-opt Google account not connected in this session
-  Teacher -> TeacherUI : Connect Google account
-  TeacherUI -> GAuth : Authorization request (state + PKCE)
-  GAuth --> TeacherUI : Callback with code
-  TeacherUI -> GAuth : Exchange code for credentials
-  GAuth --> TeacherUI : Credentials kept in server-side session
+Teacher -> TeacherUI : Share the spreadsheet as "Anyone with the link: Editor" and paste its link
+TeacherUI -> Notes : Import linked spreadsheet
+Notes -> GAuth : Load service account key (server-side)
+GAuth --> Notes : Credentials
+Notes -> Drive : files.get (can the link be edited?)
+Drive --> Notes : canEdit
+alt View-only or not shared by link
+  Notes --> TeacherUI : Error with sharing instructions; nothing imported
 end
-Teacher -> TeacherUI : Open Import Guided Notes
-TeacherUI -> Notes : List my spreadsheets
-Notes -> Drive : files.list (spreadsheets, newest first)
-Drive --> Notes : Names, owners, modified times
-Notes --> TeacherUI : Spreadsheet list
-Teacher -> TeacherUI : Choose a spreadsheet and import
-TeacherUI -> Notes : Import chosen spreadsheet
 Notes -> Sheets : spreadsheets.get (values, merges)
 Sheets --> Notes : Cell values and merged ranges
 Notes -> Notes : Identify headers, merged regions, and prompt markers
@@ -81,16 +76,16 @@ Submit -> Eval : Per-unit evaluation (run as each unit submission is accepted)
 note over Eval
 Compare each answer with the Teacher-entered reference answer.
 A group unit is correct only when every sub-item is correct.
-Only correct submissions participate in speed ranking.
+Only correct submissions are ranked and earn points.
 No per-answer teacher confirmation is required.
-Answer-matching rules remain deferred.
+Matching: exact after trimming outer whitespace (D-030).
 end note
 Eval -> Results : Per-unit evaluation and scoring team (fastest correct)
 note over Results
-For each answer unit, only correct submissions are ranked by receipt time.
-The fastest correct team scores 1 point; every other team scores 0.
-Same-millisecond correct submissions share rank 1 and all score.
-A team's total is the number of units it won.
+For each answer unit, one combined score: correct submissions are
+ranked by receipt time and ranks 1 / 2 / 3 earn 3 / 2 / 1 points.
+Same-millisecond ties share a rank and skip the next rank:
+1, 1, 3 earn 3, 3, 1; 1, 2, 3, 3 earn 3, 2, 1, 1. Wrong answers earn 0.
 end note
 
 Teacher -> TeacherUI : End activity
@@ -100,8 +95,8 @@ Sync --> TeacherUI : Ended state
 Sync --> StudentUI : Synchronized ended state
 StudentUI -> Results : Request results after activity end
 Results --> StudentUI : Results and rankings
-Teacher -> TeacherUI : Export winning answers
-TeacherUI -> Notes : Write winning answers
+Teacher -> TeacherUI : Export answers
+TeacherUI -> Notes : Write each unit's fastest answers (correct or not)
 Notes -> Sheets : spreadsheets.get (re-read)
 Sheets --> Notes : Current values and merges
 alt Layout unchanged and all targets still blank

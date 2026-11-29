@@ -1,11 +1,11 @@
 <section class="card result-q">
-  <div class="card-head"><h2>各組得分</h2><span class="muted small">每題（題組）由答對的組別中最快送出者得 1 分</span></div>
+  <div class="card-head"><h2>各組總分</h2><span class="muted small">每題（題組）答對且前三快的組別依序得 3／2／1 分</span></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>組別</th><th class="num">得分</th><th class="num">答對題數</th><th class="num">作答題數</th></tr></thead>
+      <thead><tr><th>組別</th><th class="num">總分</th><th class="num">第 1 名題數</th><th class="num">答對題數</th></tr></thead>
       <tbody>
       {% for entry in totals %}
-        <tr><td>{{ entry.team }}{% if entry.team == user_team.name %} <span class="badge badge-plain">本組</span>{% endif %}</td><td class="num"><strong>{{ entry.points }}</strong></td><td class="num">{{ entry.correct }}</td><td class="num">{{ entry.answered }}</td></tr>
+        <tr><td>{{ entry.team }}{% if entry.team == user_team.name %} <span class="badge badge-plain">本組</span>{% endif %}</td><td class="num"><strong>{{ entry.points }}</strong></td><td class="num">{{ entry.wins }}</td><td class="num">{{ entry.correct }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -24,14 +24,14 @@ package "Activity Workflow" {
 package "Answer and Results" {
   component "Answer Submission" as Submission
   component "Per-Question Evaluation" as Evaluation
-  component "Ranking & Separate Scores" as Results
+  component "Ranking & Combined Score" as Results
 }
 
 component "Operation Logging" as OpLog
 component "Guided Notes Import / Export" as Notes
-component "Google Sign-in (OAuth 2.0)" as GoogleAuth
+component "Google Service Account" as GoogleAuth
 cloud "Google Sheets API" as Sheets
-cloud "Google Drive API" as Drive
+cloud "Google Drive API\n(file metadata)" as Drive
 database "MVP Data Store\n(initial categories + confirmed additions)" as Store
 
 Teacher --> TeacherUI
@@ -46,10 +46,9 @@ StudentUI --> ActivityGroup : join as group
 ActivityGroup --> StateSync : publish activity state
 StateSync --> TeacherUI : synchronized state
 StateSync --> StudentUI : synchronized state / own team's submitted units
-TeacherUI --> GoogleAuth : connect Google account
-GoogleAuth --> Notes : session credentials
-TeacherUI --> Notes : choose spreadsheet / export winners
-Notes --> Drive : list spreadsheets\n(read-only metadata)
+GoogleAuth --> Notes : server-side credentials\n(key file outside the repo)
+TeacherUI --> Notes : paste spreadsheet link / export fastest answers
+Notes --> Drive : check the link grants edit access
 Notes --> Sheets : read values + merges /\nwrite answer cells
 Notes --> ActivityGroup : question entries
 StudentUI --> Submission : submit one answer per group / question
@@ -75,19 +74,21 @@ note bottom of Evaluation
 Teacher enters reference answers during preparation.
 Answer matching rules are deferred; no per-answer
 teacher confirmation is required. Incorrect submissions
-do not receive speed rank or speed points.
+receive no rank and no points.
 end note
 
 note bottom of Results
-For each question or group, only correct answers are ranked
-by server receipt time; the fastest correct team scores 1 point.
-Correct answers received in the same millisecond share rank 1.
+One combined score per question or group: correct teams ranked
+by receipt time; ranks 1 / 2 / 3 earn 3 / 2 / 1 points, others 0.
+Same-millisecond ties share a rank and skip the next:
+1, 1, 3 earn 3, 3, 1; 1, 2, 3, 3 earn 3, 2, 1, 1.
 end note
 
 note bottom of Notes
 Detect the three headers, merged title/prompt/answer regions,
 numbered sections, and full-width sub-item markers.
-Read directly from the Teacher's Google Sheets; write winning answers
+The Teacher pastes a link shared as "Anyone with the link: Editor";
+no Google sign-in. Write each unit's fastest answers (correct or not)
 back into the original spreadsheet's blank answer cells only (RAW text).
 Re-read before writing; write nothing if the layout changed or a target is not blank.
 end note

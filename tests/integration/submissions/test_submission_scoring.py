@@ -39,11 +39,33 @@ class SubmissionScoringTests(TestCase):
         self.assertIsNone(wrong_score.rank)
         self.assertEqual(wrong_score.points, 0)
 
-    def test_wrong_fastest_answer_does_not_score(self):
-        t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
-        with patch("apps.submissions.services.server_receipt_time", side_effect=[t0, t0.replace(microsecond=1000)]):
-            wrong, right = self.submit(0, "nope"), self.submit(1, "exact")
-        self.assertEqual((Score.objects.get(answer=wrong).points, Score.objects.get(answer=right).points), (0, 1))
+    def test_two_teams_tied_for_third_both_earn_one_point(self):
+        base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+        moments = [base.replace(microsecond=ms * 1000) for ms in (0, 1, 2, 2)]
+        extra = Account.objects.create_student(username="score-extra", password="x")
+        team = Team.objects.create(name="Score team 3")
+        TeamMembership.objects.create(account=extra, team=team)
+        students = self.students + [extra]
+        with patch("apps.submissions.services.server_receipt_time", side_effect=moments):
+            answers = [submit_answer(student=s, activity_id=self.activity.pk, question_id=self.question.pk,
+                                     answer_text="exact") for s in students]
+        scores = [Score.objects.get(answer=answer) for answer in answers]
+        self.assertEqual([score.rank for score in scores], [1, 2, 3, 3])
+        self.assertEqual([score.points for score in scores], [3, 2, 1, 1])
+
+    def test_fourth_place_and_wrong_answers_earn_nothing(self):
+        base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
+        extra = Account.objects.create_student(username="score-extra", password="x")
+        team = Team.objects.create(name="Score team 3")
+        TeamMembership.objects.create(account=extra, team=team)
+        moments = [base.replace(microsecond=ms * 1000) for ms in (0, 1, 2, 3)]
+        texts = ["wrong", "exact", "exact", "exact"]
+        with patch("apps.submissions.services.server_receipt_time", side_effect=moments):
+            answers = [submit_answer(student=s, activity_id=self.activity.pk, question_id=self.question.pk,
+                                     answer_text=t) for s, t in zip(self.students + [extra], texts)]
+        scores = [Score.objects.get(answer=answer) for answer in answers]
+        self.assertEqual([score.rank for score in scores], [None, 1, 2, 3])
+        self.assertEqual([score.points for score in scores], [0, 3, 2, 1])
 
     def test_incorrect_first_answer_still_blocks_resubmission(self):
         wrong = self.submit(0, "wrong")
@@ -66,19 +88,19 @@ class SubmissionScoringTests(TestCase):
             submit_answer(student=self.students[0], activity_id=self.activity.pk,
                           question_id=question.pk, answer_text="x")
 
-    def test_same_millisecond_correct_teams_share_the_point(self):
+    def test_two_first_places_both_earn_three_and_skip_second(self):
         t0 = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
         with patch("apps.submissions.services.server_receipt_time", side_effect=[t0, t0, t0.replace(microsecond=1000)]):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
         self.assertEqual([score.rank for score in scores], [1, 1, 3])
-        self.assertEqual([score.points for score in scores], [1, 1, 0])
+        self.assertEqual([score.points for score in scores], [3, 3, 1])
 
-    def test_only_the_fastest_correct_team_scores(self):
+    def test_top_three_correct_teams_earn_three_two_one(self):
         base = datetime(2026, 1, 1, tzinfo=datetime_timezone.utc)
         moments = [base, base.replace(microsecond=1000), base.replace(microsecond=2000)]
         with patch("apps.submissions.services.server_receipt_time", side_effect=moments):
             answers = [self.submit(i, "exact") for i in range(3)]
         scores = [Score.objects.get(answer=answer) for answer in answers]
         self.assertEqual([score.rank for score in scores], [1, 2, 3])
-        self.assertEqual([score.points for score in scores], [1, 0, 0])
+        self.assertEqual([score.points for score in scores], [3, 2, 1])

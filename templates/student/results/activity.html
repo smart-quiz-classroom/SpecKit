@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>{{ activity.title }}・結果</h1>
-    <p class="subtitle">每題（題組）各自計算：答對的組別中最快送出者得 1 分，答錯的組別不論多快都不得分；同一毫秒答對的組別都得分。題組需每一格都答對才算答對。</p>
+    <p class="subtitle">每題（題組）各自計算：只有答對的組別依送出時間排名，前三快依序得 3／2／1 分，答錯不得分。同時送出的組別名次相同：兩組並列第 1 名都得 3 分、接著是第 3 名；兩組並列第 3 名都得 1 分。題組需每一格都答對才算答對。</p>
   </div>
 </div>
 
@@ -19,7 +19,7 @@
   <div class="winner-line"><span class="trophy" aria-hidden="true">🏆</span>{% if item.winners %}搶答成功：<strong>{{ item.winners|join:"、" }}</strong>{% else %}<span class="muted">沒有組別答對</span>{% endif %}</div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>組別</th><th class="num">對錯</th><th class="num">答對順位</th><th class="num">得分</th></tr></thead>
+      <thead><tr><th>組別</th><th class="num">對錯</th><th class="num">名次</th><th class="num">得分</th></tr></thead>
       <tbody>
       {% for row in item.answers %}
         <tr{% if row.rank == 1 %} class="winner"{% endif %}><td>{{ row.team }}{% if row.team == user_team.name %} <span class="badge badge-plain">本組</span>{% endif %}</td><td class="num">{% if row.correct %}<span class="badge badge-correct">答對</span>{% else %}<span class="badge badge-wrong">答錯</span>{% endif %}</td><td class="num">{{ row.rank|default:"—" }}</td><td class="num">{{ row.points }}</td></tr>

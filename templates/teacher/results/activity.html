@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>{{ activity.title }}・結果</h1>
-    <p class="subtitle">每題（題組）各自計算：答對的組別中最快送出者得 1 分，答錯的組別不論多快都不得分；同一毫秒答對的組別都得分。題組需每一格都答對才算答對。</p>
+    <p class="subtitle">每題（題組）各自計算：只有答對的組別依送出時間排名，前三快依序得 3／2／1 分，答錯不得分。同時送出的組別名次相同：兩組並列第 1 名都得 3 分、接著是第 3 名；兩組並列第 3 名都得 1 分。題組需每一格都答對才算答對。</p>
   </div>
   <div class="row">
     <form method="post" action="{% url 'guided_notes:export_activity' activity.pk %}">{% csrf_token %}<button class="btn btn-success">寫回 Google Sheets</button></form>
@@ -22,10 +22,10 @@
   </div>
   {% for question in item.unit.questions %}{% if question.prompt %}<p class="muted small" style="margin:.25rem 0;">{% if question.sub_item %}（{{ question.sub_item }}）{% endif %}{{ question.prompt }}</p>{% endif %}{% endfor %}
   {% if item.answers %}
-  <div class="winner-line"><span class="trophy" aria-hidden="true">🏆</span>{% if item.winners %}搶答成功：<strong>{{ item.winners|join:"、" }}</strong>{% else %}<span class="muted">沒有組別答對</span>{% endif %}</div>
+  <div class="winner-line"><span class="trophy" aria-hidden="true">🏆</span>{% if item.winners %}搶答成功：<strong>{{ item.winners|join:"、" }}</strong>{% else %}<span class="muted">沒有組別答對</span>{% endif %}{% if item.fastest %}<span class="muted small" style="margin-left:1rem;">寫回 Google Sheets 的答案：{{ item.fastest }}（最快送出，不論對錯）</span>{% endif %}</div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>組別</th><th>答案</th><th class="num">對錯</th><th>收到時間</th><th class="num">答對順位</th><th class="num">得分</th></tr></thead>
+      <thead><tr><th>組別</th><th>答案</th><th class="num">對錯</th><th>收到時間</th><th class="num">名次</th><th class="num">得分</th></tr></thead>
       <tbody>
       {% for row in item.answers %}
         <tr{% if row.rank == 1 %} class="winner"{% endif %}>

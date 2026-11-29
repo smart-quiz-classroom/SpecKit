@@ -1,126 +1,52 @@
-"""OAuth 2.0 authorization of the Teacher's Google account (web server flow).
+"""Server-side access to Google Sheets through a service account (D-027).
 
-The Teacher connects once per login session. The resulting credentials stay
-only in that server-side session (the django_session table in the local
-SQLite database), are never sent to the browser, and are discarded on sign
-out or when the Teacher disconnects. The OAuth client secret file is read
-from the path in GOOGLE_OAUTH_CLIENT_SECRETS_FILE and is never committed.
+The Teacher never signs in to Google. They paste a spreadsheet link whose
+general access is "Anyone with the link: Editor", and the server reads and
+writes it with a service account. The service account key file lives outside
+the repository; its path comes from GOOGLE_SERVICE_ACCOUNT_FILE (for example
+in the git-ignored .env file) and the key is never sent to the browser.
 """
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from django.conf import settings
 
-from apps.guided_notes.exceptions import GoogleNotConnected, GoogleSheetsError
+from apps.guided_notes.exceptions import GoogleNotConfigured
 from apps.guided_notes.google_sheets import SCOPES, SheetsClient
 
-CREDENTIALS_KEY = "google_oauth_credentials"
-STATE_KEY = "google_oauth_state"
-VERIFIER_KEY = "google_oauth_code_verifier"
-NEXT_KEY = "google_oauth_next"
+SETUP_HINT = "請依 README 的「Google Cloud 設定」建立服務帳號，並在 .env 設定 GOOGLE_SERVICE_ACCOUNT_FILE 後重新啟動伺服器。"
 
 
-def oauth_configured() -> bool:
-    path = getattr(settings, "GOOGLE_OAUTH_CLIENT_SECRETS_FILE", "")
+def service_account_file() -> str:
+    return getattr(settings, "GOOGLE_SERVICE_ACCOUNT_FILE", "") or ""
+
+
+def configured() -> bool:
+    path = service_account_file()
     return bool(path) and Path(path).is_file()
 
 
-def _allow_local_http(redirect_uri: str) -> None:
-    # oauthlib refuses http:// callbacks; Google permits them for loopback
-    # addresses, and this project only runs locally.
-    if urlsplit(redirect_uri).hostname in {"127.0.0.1", "localhost"}:
-        os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
-    # Google lets the user untick individual permissions. Accept the token
-    # instead of failing, then check the granted scopes explicitly.
-    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
-
-
-def build_flow(state=None):
-    from google_auth_oauthlib.flow import Flow
-
-    if not oauth_configured():
-        raise GoogleSheetsError(
-            "尚未設定 Google 登入。請依 README 設定 GOOGLE_OAUTH_CLIENT_SECRETS_FILE。"
-        )
-    redirect_uri = settings.GOOGLE_OAUTH_REDIRECT_URI
-    _allow_local_http(redirect_uri)
-    return Flow.from_client_secrets_file(
-        settings.GOOGLE_OAUTH_CLIENT_SECRETS_FILE, scopes=SCOPES, state=state, redirect_uri=redirect_uri
-    )
-
-
-def begin_authorization(request, next_url: str) -> str:
-    flow = build_flow()
-    url, state = flow.authorization_url(access_type="offline", prompt="consent")
-    request.session[STATE_KEY] = state
-    request.session[VERIFIER_KEY] = flow.code_verifier
-    request.session[NEXT_KEY] = next_url
-    return url
-
-
-def finish_authorization(request) -> str:
-    """Exchange the callback code for credentials; return where to continue."""
-    state = request.session.pop(STATE_KEY, None)
-    verifier = request.session.pop(VERIFIER_KEY, None)
-    next_url = request.session.pop(NEXT_KEY, None)
-    if not state or request.GET.get("state") != state:
-        raise GoogleSheetsError("無法驗證 Google 登入，請重新連接。")
-    if request.GET.get("error"):
-        raise GoogleSheetsError("Google 登入已取消或被拒絕。")
-    flow = build_flow(state=state)
-    flow.code_verifier = verifier
+def service_account_email() -> str:
+    """The service account's address, shown so a Teacher can also share a sheet with it."""
+    if not configured():
+        return ""
     try:
-        flow.fetch_token(authorization_response=request.build_absolute_uri())
-    except Exception as exc:  # oauthlib raises several unrelated error types.
-        raise GoogleSheetsError("Google 登入失敗，請重新連接。") from exc
-    stored = json.loads(flow.credentials.to_json())
-    stored["scopes"] = _granted_scopes(flow)
-    if not set(SCOPES) <= set(stored["scopes"]):
-        raise GoogleNotConnected(
-            "有權限沒有勾選。請重新連接，並勾選所有要求的權限"
-            "（編輯試算表、查看雲端硬碟檔案清單）。"
-        )
-    request.session[CREDENTIALS_KEY] = json.dumps(stored)
-    return next_url
+        return str(json.loads(Path(service_account_file()).read_text(encoding="utf-8")).get("client_email", ""))
+    except (OSError, ValueError):
+        return ""
 
 
-def _granted_scopes(flow) -> list[str]:
-    """Scopes Google actually granted (the token's ``scope`` field)."""
-    token = getattr(getattr(flow, "oauth2session", None), "token", None) or {}
-    granted = token.get("scope")
-    if isinstance(granted, str):
-        granted = granted.split()
-    return list(granted) if granted else list(SCOPES)
-
-
-def is_connected(request) -> bool:
-    return CREDENTIALS_KEY in request.session
-
-
-def disconnect(request) -> None:
-    for key in (CREDENTIALS_KEY, STATE_KEY, VERIFIER_KEY, NEXT_KEY):
-        request.session.pop(key, None)
-
-
-def client_for_request(request) -> SheetsClient:
-    """Return a Sheets client authorized as the signed-in Teacher."""
+def get_client() -> SheetsClient:
+    """Return a Sheets client authorized as the service account."""
     from google.auth.transport.requests import AuthorizedSession
-    from google.oauth2.credentials import Credentials
+    from google.oauth2 import service_account
 
-    stored = request.session.get(CREDENTIALS_KEY)
-    if not stored:
-        raise GoogleNotConnected("請先連接 Google 帳號。")
-    info = json.loads(stored)
-    granted = set(info.get("scopes") or SCOPES)
-    if not set(SCOPES) <= granted:
-        # Connected before a scope was added, or a permission was unticked.
-        raise GoogleNotConnected(
-            "請重新連接 Google 帳號，並勾選所有要求的權限"
-            "（編輯試算表、查看雲端硬碟檔案清單）。"
-        )
-    credentials = Credentials.from_authorized_user_info(info, SCOPES)
+    if not configured():
+        raise GoogleNotConfigured("尚未設定 Google 服務帳號。" + SETUP_HINT)
+    try:
+        credentials = service_account.Credentials.from_service_account_file(service_account_file(), scopes=SCOPES)
+    except (OSError, ValueError, KeyError) as exc:
+        raise GoogleNotConfigured("Google 服務帳號的金鑰檔無法讀取或格式不正確。" + SETUP_HINT) from exc
     return SheetsClient(AuthorizedSession(credentials))

@@ -1,5 +1,8 @@
 """Read and write Guided Notes directly in the Teacher's Google Sheets.
 
+The Teacher pastes a spreadsheet link; the server's service account reads and
+writes it (see ``google_auth``).
+
 The Sheets API returns each worksheet's cell values and merged ranges. They
 are rebuilt as an in-memory openpyxl workbook so the existing layout parser
 (labels, merged ranges, section numbers, sub-item markers, relative
@@ -16,7 +19,7 @@ from urllib.parse import quote
 from openpyxl import Workbook
 
 from apps.guided_notes.exceptions import (
-    GoogleNotConnected,
+    GoogleNotConfigured,
     GoogleSheetNotFound,
     GoogleSheetsAccessDenied,
     GoogleSheetsError,
@@ -24,8 +27,8 @@ from apps.guided_notes.exceptions import (
 )
 from apps.guided_notes.models import ParsedGuidedNotes
 
-# Sheets: read and write spreadsheet cells. Drive metadata (read-only): list
-# the Teacher's spreadsheets by name so they can be chosen without a link;
+# Sheets: read and write spreadsheet cells. Drive metadata (read-only): check
+# before importing that the service account may edit the linked spreadsheet;
 # it cannot read file contents or change any file.
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
@@ -33,7 +36,6 @@ SCOPES = [
 ]
 API_ROOT = "https://sheets.googleapis.com/v4/spreadsheets"
 DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
-SPREADSHEET_MIME_TYPE = "application/vnd.google-apps.spreadsheet"
 GRID_FIELDS = (
     "spreadsheetId,properties.title,"
     "sheets(properties(sheetId,title,hidden),merges,"
@@ -52,7 +54,7 @@ def parse_spreadsheet_id(value: str) -> str:
         return match.group(1)
     if _BARE_ID.fullmatch(text):
         return text
-    raise InvalidSpreadsheetUrl("請從你的 Google 雲端硬碟選擇一份試算表。")
+    raise InvalidSpreadsheetUrl("請貼上 Google Sheets 試算表的連結（網址中會有 /spreadsheets/d/…）。")
 
 
 def spreadsheet_url(spreadsheet_id: str) -> str:
@@ -77,32 +79,8 @@ class SheetsClient:
             params={"includeGridData": "true", "fields": GRID_FIELDS},
         )
 
-    def list_spreadsheets(self, search: str = "", limit: int = 50) -> list[dict]:
-        """List spreadsheets the Teacher can open, most recently modified first."""
-        query = f"mimeType='{SPREADSHEET_MIME_TYPE}' and trashed=false"
-        search = (search or "").strip()
-        if search:
-            # Drive query strings escape backslashes and single quotes with a backslash.
-            escaped = search.replace("\\", "\\\\").replace("'", "\\'")
-            query += f" and name contains '{escaped}'"
-        payload = self._call(
-            "get",
-            DRIVE_FILES_URL,
-            params={
-                "q": query,
-                "orderBy": "modifiedTime desc",
-                "pageSize": str(limit),
-                "fields": "files(id,name,modifiedTime,owners(displayName,me),capabilities(canEdit))",
-                "includeItemsFromAllDrives": "true",
-                "supportsAllDrives": "true",
-            },
-            forbidden="無法列出 Google 雲端硬碟的檔案。請確認 Google Cloud 專案已啟用 Google Drive API"
-                      "（見 README），並在授權時允許查看雲端硬碟檔案。",
-        )
-        return payload.get("files", [])
-
     def can_edit(self, spreadsheet_id: str) -> tuple[bool, str]:
-        """Return (whether the signed-in user can edit the file, its name)."""
+        """Return (whether the service account can edit the file, its name)."""
         payload = self._call(
             "get",
             f"{DRIVE_FILES_URL}/{quote(spreadsheet_id)}",
@@ -125,22 +103,24 @@ class SheetsClient:
         try:
             response = getattr(self.session, method)(url, timeout=_TIMEOUT_SECONDS, **kwargs)
         except RefreshError as exc:
-            raise GoogleNotConnected("Google 授權已過期，請重新連接 Google 帳號。") from exc
+            raise GoogleNotConfigured("Google 服務帳號的金鑰無效或已被停用，請確認 GOOGLE_SERVICE_ACCOUNT_FILE。") from exc
         except (requests.RequestException, TransportError) as exc:
             raise GoogleSheetsError("無法連線到 Google Sheets，請檢查網路後再試一次。") from exc
         except GoogleAuthError as exc:
-            raise GoogleNotConnected(f"Google 授權失敗（{type(exc).__name__}），請重新連接。") from exc
+            raise GoogleNotConfigured(f"Google 服務帳號授權失敗（{type(exc).__name__}），請確認金鑰檔。") from exc
         if response.status_code == 401:
-            raise GoogleNotConnected("Google 授權已過期，請重新連接 Google 帳號。")
+            raise GoogleNotConfigured("Google 服務帳號的金鑰無效或已被停用，請確認 GOOGLE_SERVICE_ACCOUNT_FILE。")
         if response.status_code == 403:
             message = forbidden or (
-                "你的 Google 帳號沒有這份試算表的編輯權限。如果它是以「檢視者」身分共用給你的，"
-                "請在 Google Sheets 選「檔案 → 建立副本」，再匯入副本。"
+                "系統沒有這份試算表的編輯權限。請在 Google Sheets 按右上角「共用」，"
+                "把「一般存取權」設成「知道連結的任何人」並選「編輯者」，或確認已啟用 Google Sheets API 與 Google Drive API。"
             )
             detail = _google_error_message(response)
             raise GoogleSheetsAccessDenied(f"{message} (Google: {detail})" if detail else message)
         if response.status_code == 404:
-            raise GoogleSheetNotFound("在 Google Sheets 找不到這份試算表。")
+            raise GoogleSheetNotFound(
+                "找不到這份試算表。請確認連結正確，並在 Google Sheets 的「共用」把一般存取權設成「知道連結的任何人」（編輯者）。"
+            )
         if response.status_code >= 400:
             detail = _google_error_message(response)
             raise GoogleSheetsError(

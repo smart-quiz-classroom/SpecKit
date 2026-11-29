@@ -8,13 +8,13 @@ separately. Do not infer rules from an unresolved question.
 
 - The two user roles are Teacher and Student.
 - Teachers can import Guided Notes, create/manage quiz activities, start/end
-  activities, monitor submissions/results, and export winning group answers
+  activities, monitor submissions/results, and export the fastest group answers
   into the blank answer cells of the original Guided Notes spreadsheet on
   Google Sheets.
-- Students join activities as groups, view the current question, and submit
-  answers as groups.
+- Students take part as their Teacher-assigned team, see every answer unit
+  while the activity is started (D-021), and submit answers as groups.
 - Before an activity ends, Students cannot see other groups' submissions.
-- Activity state and the current question are synchronized for participants.
+- Activity state is synchronized for all participants by polling (D-032).
 - The fastest valid group answer is selected. A valid answer is the team's
   first non-duplicate submission received while the quiz/question is open that
   matches the Teacher-entered answer key.
@@ -36,13 +36,29 @@ separately. Do not infer rules from an unresolved question.
 
 ### Scoring and ranking
 
-- (Updated 2026-11-25, decision log D-025.) There is a single score: for each
-  question or group, the fastest team among those that answered correctly
-  scores 1 point; wrong answers never score, however fast. The earlier separate
-  speed/correctness scores and 3/2/1 rank points are no longer used.
+- (Updated 2026-11-26, decision log D-028.) One combined score per question
+  or group: only correct answers are ranked by server receipt time, and the
+  first, second, and third fastest correct teams earn 3, 2, and 1 points.
+  Wrong answers and fourth place onward earn 0.
 - Simultaneous correct answers share rank and the next rank is skipped. The
-  confirmed example is ranks 1, 1, 3; every team sharing first place scores.
+  confirmed example is ranks 1, 1, 3, earning 3, 3, 1 points (there is no second
+  place); two teams tied for third both earn 1 point.
 - Correctness is evaluated separately for each question.
+- A team's activity total is the sum of its points over all answer units.
+
+### Settled during implementation (2026-11-26)
+
+- Answer matching: exact match after trimming leading and trailing whitespace;
+  no accepted variants (D-030).
+- Group questions: sub-items sharing one displayed number form one answer unit,
+  submitted whole and correct only when every sub-item is correct (D-022).
+- Activity lifecycle: `preparing` → `started` → `ended`; all answer units open
+  at once; a submission received after the end is rejected (D-021, D-031).
+- Clients run on the same local machine; Teacher monitor and Student activity
+  list poll every 500 ms, the answer sheet every 1 s; a reloaded page reads the
+  current state from the server (D-032).
+- Teachers cannot create other Teacher accounts; the Teacher is created with
+  `createsuperuser` (D-033).
 
 ### Initially agreed database categories
 
@@ -64,27 +80,18 @@ The seven initial logical categories are preserved:
 - The local stack is Python 3.11, Django, `uv`, and SQLite.
 - Guided Notes are read from and written to the Teacher's online Google Sheets
   through the Google Sheets API (TA clarification, 2026-11-23). The Teacher
-  authorizes access with their own Google account via OAuth 2.0. Winning
-  answers are written into the original spreadsheet. Local `.xlsx` upload is
+  pastes the spreadsheet link (shared as "Anyone with the link: Editor") and
+  does not sign in to Google; the server uses a service account (D-027). For
+  each question or group, the fastest team's answers, correct or not, are
+  written into the original spreadsheet (D-029). Local `.xlsx` upload is
   not supported.
 - Guided Notes question and answer targets are detected dynamically from
   worksheet structure and markers; fixed cell coordinates are not allowed.
 
 ## 4. Unresolved Questions
 
-- What exact answer normalization and accepted-variant rules are used when
-  comparing a submission with the answer key?
-- How are groups ordered and ties handled in the correctness ranking?
-- How, if at all, are per-question speed and correctness scores aggregated
-  across an activity?
-- In the grouped Guided Notes sample, are paired sub-items separate quiz
-  questions or one grouped question, and what is the one-submission unit?
-- What activity states/transitions, question advancement, end/submission race,
-  and disconnect-recovery behavior are required?
-- What are the physical fields, keys, constraints, cardinalities, membership
-  representation, and activity-question representation? Are Django support
-  tables accepted alongside the logical categories?
-- What details must appear in Teacher monitoring and result views?
-- What naming and retention policy applies to generated workbook copies?
+- Retention of activity data and operation logs.
+- A numeric target for concurrent devices and synchronization delay.
 
-These questions remain open; they are not additional requirements.
+Every other question previously listed here is answered in section 2 or in
+`docs/decision-log.md`.

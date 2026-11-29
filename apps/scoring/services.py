@@ -4,7 +4,7 @@ from apps.activities.models import Question
 from apps.scoring.models import Score
 from apps.submissions.models import Answer
 
-WINNER_POINTS = 1
+RANK_POINTS = {1: 3, 2: 2, 3: 1}
 
 
 @transaction.atomic
@@ -15,9 +15,10 @@ def recompute_unit_scores(activity_id, unit_key):
     in the unit and each answer is correct (a group question scores only when
     answered completely and correctly). Only correct submissions are ranked by
     speed, so when the fastest team is wrong the fastest correct team wins.
-    Only rank 1 (the fastest correct team, or teams tied in the same
-    millisecond) earns the point. Every answer row of a team's submission
-    stores the unit's rank and points.
+    One combined score: correct teams ranked 1 / 2 / 3 earn 3 / 2 / 1 points
+    and everyone else 0. Ties share a rank (1, 1, 3 earn 3, 3, 1; two teams
+    tied for third both earn 1). Every answer row of a team's unit
+    submission stores the unit's rank and points.
     """
     question_ids = list(
         Question.objects.filter(activity_id=activity_id, number=unit_key).values_list("pk", flat=True)
@@ -58,5 +59,5 @@ def recompute_unit_scores(activity_id, unit_key):
         for answer in team_answers:
             score = existing.get(answer.pk) or Score(answer=answer)
             score.rank = rank
-            score.points = WINNER_POINTS if rank == 1 else 0
+            score.points = RANK_POINTS.get(rank, 0)
             score.save()

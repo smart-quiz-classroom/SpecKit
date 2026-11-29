@@ -11,7 +11,7 @@ as specified by the course project. Use `uv` for dependency management. No
 specific Django release pin is confirmed in the project requirements; select and
 record a compatible stable release during implementation setup.
 
-**Guided Notes**: Use uploaded local `.xlsx` workbooks exported from Google
+**Guided Notes** (superseded on 2026-11-23 by direct Google Sheets access; see the addenda at the end): Use uploaded local `.xlsx` workbooks exported from Google
 Sheets. Export winning answers into a newly generated copy and leave the
 uploaded source unchanged. `openpyxl` remains a proposed adapter for the supplied
 samples; it is not a Google Sheets API client.
@@ -72,7 +72,7 @@ tools, CSRF middleware, and `JsonResponse` fit this server-rendered design.
 
 ### Guided Notes workbook adapter
 
-**Decision**: Propose `openpyxl` for the two supplied `.xlsx` templates. Parse
+**Decision**: Propose `openpyxl` for the two supplied `.xlsx` templates. (Since 2026-11-23 the same parser runs on an in-memory workbook rebuilt from the Google Sheets API response; see the addenda.) Parse
 the workbook's labels, merged regions, section numbers, sub-item markers, and
 relative layout; store a per-import target mapping, then write only the
 corresponding blank answer cells.
@@ -136,9 +136,9 @@ written online through Google Sheets, not downloaded as `.xlsx`. The earlier
 local `.xlsx` upload and generated-copy export findings above are superseded
 (decision log D-017–D-019).
 
-### Authorization
+### Authorization (superseded by D-027, see the 2026-11-26 addendum)
 
-**Decision**: OAuth 2.0 web server flow with PKCE (`google-auth-oauthlib`),
+**Decision (historical)**: OAuth 2.0 web server flow with PKCE (`google-auth-oauthlib`),
 scope `https://www.googleapis.com/auth/spreadsheets`. The Teacher connects
 their own Google account; credentials are kept only in the Teacher's
 server-side Django session. The OAuth client JSON is referenced by
@@ -149,9 +149,9 @@ but each spreadsheet must be shared with the service account's address, and
 its long-lived key file is a larger secret to manage. The team chose OAuth so
 Teachers use spreadsheets in their own account as-is.
 
-### Choosing the spreadsheet
+### Choosing the spreadsheet (superseded by D-027, see the 2026-11-26 addendum)
 
-**Decision**: List the Teacher's spreadsheets with the Drive API v3
+**Decision (historical)**: List the Teacher's spreadsheets with the Drive API v3
 (`files.list`, spreadsheet MIME type, not trashed, newest first, optional name
 search) using the read-only `drive.metadata.readonly` scope, so the Teacher
 picks a spreadsheet instead of pasting a link.
@@ -190,3 +190,23 @@ the original Guided Notes.
 Re-read the spreadsheet before writing. If the discovered answer cells differ
 from the import (layout edited after import) or any target is no longer blank
 (for example an earlier export), write nothing and show an error.
+
+## Addendum 2026-11-26: Link import with a service account (D-027)
+
+The Teacher now pastes the spreadsheet link instead of signing in with Google
+and choosing from a Drive list. Writing through the Sheets API always needs
+Google credentials (an API key can only read public data), so the server uses
+a service account. A spreadsheet whose general access is "Anyone with the link:
+Editor" can be read and written by the service account without sharing it
+explicitly; a Teacher who prefers not to publish the link may share the sheet
+with the service account's address instead. Before importing, Drive
+`files.get` with the read-only metadata scope checks `capabilities.canEdit`,
+so a view-only link is refused before an activity is played. OAuth sign-in,
+session credentials, the PKCE flow, and `google-auth-oauthlib` are removed. The
+key file path comes from `GOOGLE_SERVICE_ACCOUNT_FILE` and the file stays
+outside the repository.
+
+Export now writes, for each answer unit, the answers of the team that
+submitted first regardless of correctness (D-029), while scoring awards one
+combined 3 / 2 / 1 score to correct teams only (D-028).
+
